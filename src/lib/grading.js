@@ -80,10 +80,65 @@ export function getNonSSETotal(mseRaw, ciaRaw, subject) {
   return internal;
 }
 
+/** Scale pre-computed effective internal to 100 for grading non-SSE subjects */
+export function getNonSSETotalFromInternal(internal, subject) {
+  if (subject.credits === 1) {
+    return (internal / 50) * 100;
+  }
+  return internal;
+}
+
 /** Get list of grades achievable given internal marks (max SSE = 40 scaled) */
 export function getAchievableGrades(internalMarks) {
   const maxTotal = internalMarks + 40;
   return GRADE_TABLE.filter((g) => g.min <= maxTotal);
+}
+
+/**
+ * Compute effective internal marks (out of 60 for MSE subjects) using one of
+ * three input methods selected per subject card:
+ *
+ *   A → MSE (out of 40, scaled to 30) + CIA (out of 30)
+ *   B → MSE (out of 40, scaled to 20) + CAT (out of 20) + Practical (out of 20)
+ *       Total = 20 + 20 + 20 = 60
+ *   C → Total internal entered directly out of 60
+ *
+ * For non-MSE subjects, MSE contribution is 0 and CIA/Practical+CAT/direct
+ * provide the internal marks.
+ */
+export function getEffectiveInternal({
+  mseRaw,
+  method,
+  ciaRaw,
+  practicalRaw,
+  catRaw,
+  internalDirectRaw,
+  subject,
+}) {
+  const mseVal = parseFloat(mseRaw) || 0;
+
+  // Method C: direct total internal entry
+  if (method === 'C') {
+    const direct = parseFloat(internalDirectRaw);
+    if (internalDirectRaw !== '' && !isNaN(direct)) return direct;
+  }
+
+  // Method B: MSE /40 → 20 + CAT /20 + Practical /20 = 60
+  if (method === 'B') {
+    const mseScaledB = subject.mse
+      ? Math.round(((mseVal / 40) * 20) * 100) / 100
+      : 0;
+    const practical = parseFloat(practicalRaw) || 0;
+    const cat = parseFloat(catRaw) || 0;
+    return mseScaledB + practical + cat;
+  }
+
+  // Method A (and fallback): MSE /40 → 30 + CIA /30 = 60
+  const mseScaled = subject.mse
+    ? Math.round(((mseVal / 40) * 30) * 100) / 100
+    : 0;
+  const ciaVal = parseFloat(ciaRaw) || 0;
+  return mseScaled + ciaVal;
 }
 
 /**

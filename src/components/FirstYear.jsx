@@ -21,13 +21,12 @@ import {
   GRADE_TABLE,
   getGradeFromMarks,
   hasSSE,
-  calculateInternal,
-  getNonSSETotal,
+  getNonSSETotalFromInternal,
   getAchievableGrades,
   calculateSSENeeded,
   calculateSGPA,
-  normalizeMSE,
   calculateCATTotal,
+  getEffectiveInternal,
 } from '@/lib/grading';
 
 const physicsCycleSubjects = [
@@ -223,26 +222,42 @@ function GradeBadge({ grade, points, size = 'sm' }) {
   );
 }
 
-// ── Subject Input Item (memoized — only re-renders when its own marks change) ──
+// ── Subject Input Item (First Year) ──
 const SubjectItem = memo(function SubjectItem({
   subject,
   subjectState = {},
   handleInputChange,
 }) {
   const creditInfo = checkCredits(subject);
-  const isStandardCIA = creditInfo.maxCIAMarks === 30;
+  const maxMSE = creditInfo?.maxMSEMarks ?? 0;
+  const maxCIA = creditInfo?.maxCIAMarks ?? 30;
+  // Standard "out of 60" subjects: MSE out of 40 + CIA out of 30
+  const isStandard = subject.mse && maxCIA === 30;
 
   const mseData = subjectState.mse || DEFAULT_FIELD;
   const ciaData = subjectState.cia || DEFAULT_FIELD;
-  const cat1Data = subjectState.cat1 || DEFAULT_FIELD;
-  const cat2Data = subjectState.cat2 || DEFAULT_FIELD;
-  const cat3Data = subjectState.cat3 || DEFAULT_FIELD;
+  const practicalData = subjectState.practical || DEFAULT_FIELD;
+  const catData = subjectState.cat || DEFAULT_FIELD;
+  const internalDirectData = subjectState.internalDirect || DEFAULT_FIELD;
+  const method = subjectState.method?.value || 'A';
+  // Non-practical subjects only offer A (MSE + CIA) and C (direct total).
+  // Practical subjects also get B (MSE + CAT + Practical).
+  const isPractical = subject.practical === true;
+  const methods = isPractical ? ['A', 'B', 'C'] : ['A', 'C'];
+  const activeMethod = methods.includes(method) ? method : 'A';
 
   const mseNum = parseFloat(mseData.value);
+  // Method A scales MSE /40 → 30; method B scales /40 → 20
+  const mseScale = activeMethod === 'B' ? 20 : 30;
   const normalizedMSE =
     !isNaN(mseNum) && mseNum >= 0 && !mseData.isInvalid
-      ? normalizeMSE(mseNum)
+      ? Math.round(((mseNum / 40) * mseScale) * 100) / 100
       : null;
+
+  const ciaNum = parseFloat(ciaData.value);
+  // Method B: Practical (20) + CAT (20) = 40
+  const ciaFromBC =
+    (parseFloat(practicalData.value) || 0) + (parseFloat(catData.value) || 0);
 
   return (
     <Item
@@ -267,263 +282,435 @@ const SubjectItem = memo(function SubjectItem({
         </span>
       </div>
 
-      <FieldGroup className="grid basis-full grid-cols-1 gap-3.5 pt-1 sm:grid-cols-2">
-        {/* ── MSE Section ── */}
-        <Field
-          data-invalid={mseData.isInvalid}
-          className="flex flex-col justify-between"
-        >
-          <div>
+      {isStandard ? (
+        <>
+          {/* ── Input Method Selector (A / B / C) ── */}
+          <Field className="flex flex-col justify-between pt-1">
             <div className="mb-1.5 flex items-center justify-between">
               <FieldLabel
-                htmlFor={`mse-${subject.alias}`}
+                htmlFor={`method-${subject.alias}`}
                 className="text-xs font-medium"
               >
-                <span className="flex items-center gap-1.5">
-                  MSE Marks
-                  {mseData.isInvalid && (
-                    <span className="text-[10px] font-semibold text-destructive">
-                      Invalid!
-                    </span>
-                  )}
-                </span>
+                <span className="flex items-center gap-1.5">Input Method</span>
               </FieldLabel>
-              {subject.mse && (
-                <span className="text-[10px] font-medium text-muted-foreground">
-                  Max 40 (Scaled to 30)
-                </span>
-              )}
             </div>
-            <Input
-              id={`mse-${subject.alias}`}
-              type="text"
-              inputMode="decimal"
-              placeholder={subject.mse ? 'Out of 40 Marks' : 'No MSE'}
-              disabled={!subject.mse}
-              max={creditInfo.maxMSEMarks}
-              min={0}
-              value={mseData.value}
-              className={
-                mseData.isInvalid
-                  ? 'h-8 text-xs border-destructive/50 ring-2 ring-destructive/20'
-                  : 'h-8 text-xs'
-              }
-              onChange={(e) =>
-                handleInputChange(
-                  e.target.value,
-                  'mse',
-                  subject.alias,
-                  creditInfo.maxMSEMarks,
-                )
-              }
-            />
-          </div>
-          {subject.mse ? (
-            <div className="flex items-center justify-between pt-1 text-[11px] text-muted-foreground">
-              <span>Normalized (to 30):</span>
-              <span
-                className={`font-semibold ${mseData.isInvalid ? 'text-destructive' : 'text-primary'
+            <div className="flex gap-2">
+              {methods.map((m) => (
+                <label
+                  key={m}
+                  className={`flex flex-1 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                    activeMethod === m
+                      ? 'border-primary/50 bg-primary/10'
+                      : 'border-input bg-background'
                   }`}
-              >
-                {normalizedMSE !== null ? normalizedMSE : '0'}{' '}
-                <span className="font-normal opacity-70">/ 30</span>
-              </span>
+                  onClick={() =>
+                    handleInputChange(m, 'method', subject.alias, 1)
+                  }
+                >
+                  <input
+                    type="radio"
+                    checked={activeMethod === m}
+                    readOnly
+                    className="h-3 w-3 text-primary"
+                  />
+                  <span
+                    className={
+                      activeMethod === m ? 'font-semibold text-primary' : 'text-muted-foreground'
+                    }
+                  >
+                    {m}
+                  </span>
+                </label>
+              ))}
             </div>
-          ) : (
-            <div className="pt-1 text-[11px] text-muted-foreground/80">
-              No MSE component
+            <div className="mt-1.5 text-[10px] text-muted-foreground">
+              {activeMethod === 'A' && 'MSE (out of 40 → 30) + CIA (out of 30)'}
+              {activeMethod === 'B' && 'MSE (out of 40 → 20) + CAT (out of 20) + Practical (out of 20)'}
+              {activeMethod === 'C' && 'Enter total internal marks directly out of 60'}
             </div>
-          )}
-        </Field>
+          </Field>
 
-        {/* ── CIA Section ── */}
-        <Field
-          data-invalid={ciaData.isInvalid}
-          className="flex flex-col justify-between"
-        >
-          <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <FieldLabel
-                htmlFor={`cia-${subject.alias}`}
-                className="text-xs font-medium"
+          <FieldGroup className="grid basis-full grid-cols-1 gap-3.5 pt-1 sm:grid-cols-2">
+            {/* ── MSE Section (Methods A & B) ── */}
+            {activeMethod !== 'C' && (
+              <Field
+                data-invalid={mseData.isInvalid}
+                className="flex flex-col justify-between"
               >
-                <span className="flex items-center gap-1.5">
-                  CIA Marks
-                  {ciaData.isInvalid && (
-                    <span className="text-[10px] font-semibold text-destructive">
-                      Invalid!
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <FieldLabel
+                      htmlFor={`mse-${subject.alias}`}
+                      className="text-xs font-medium"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        MSE Marks
+                        {mseData.isInvalid && (
+                          <span className="text-[10px] font-semibold text-destructive">
+                            Invalid!
+                          </span>
+                        )}
+                      </span>
+                    </FieldLabel>
+                    <span className="text-[10px] font-medium text-muted-foreground">
+                      Out of 40 (→ {mseScale})
                     </span>
-                  )}
-                </span>
-              </FieldLabel>
-              <span className="text-[10px] font-medium text-muted-foreground">
-                Max {creditInfo.maxCIAMarks}
-              </span>
-            </div>
-
-            {isStandardCIA ? (
-              <div className="space-y-2">
-                {/* 3 CATs Row */}
-                <div className="grid grid-cols-3 gap-1.5">
-                  <div>
-                    <label
-                      htmlFor={`cat1-${subject.alias}`}
-                      className="mb-0.5 block text-center text-[10px] font-medium text-muted-foreground"
-                    >
-                      CAT 1
-                    </label>
-                    <Input
-                      id={`cat1-${subject.alias}`}
-                      type="text"
-                      inputMode="decimal"
-                      placeholder="/ 10"
-                      max={10}
-                      min={0}
-                      value={cat1Data.value}
-                      className={`h-8 text-center text-xs ${cat1Data.isInvalid
-                          ? 'border-destructive/50 ring-2 ring-destructive/20'
-                          : ''
-                        }`}
-                      onChange={(e) =>
-                        handleInputChange(
-                          e.target.value,
-                          'cat1',
-                          subject.alias,
-                          10,
-                        )
-                      }
-                    />
                   </div>
-                  <div>
-                    <label
-                      htmlFor={`cat2-${subject.alias}`}
-                      className="mb-0.5 block text-center text-[10px] font-medium text-muted-foreground"
+                  <Input
+                    id={`mse-${subject.alias}`}
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="Out of 40 Marks"
+                    max={maxMSE}
+                    min={0}
+                    value={mseData.value}
+                    className={
+                      mseData.isInvalid
+                        ? 'h-8 text-xs border-destructive/50 ring-2 ring-destructive/20'
+                        : 'h-8 text-xs'
+                    }
+                    onChange={(e) =>
+                      handleInputChange(e.target.value, 'mse', subject.alias, maxMSE)
+                    }
+                  />
+                  <div className="flex items-center justify-between pt-1 text-[11px] text-muted-foreground">
+                    <span>Scaled (to {mseScale}):</span>
+                    <span
+                      className={`font-semibold ${
+                        mseData.isInvalid ? 'text-destructive' : 'text-primary'
+                      }`}
                     >
-                      CAT 2
-                    </label>
-                    <Input
-                      id={`cat2-${subject.alias}`}
-                      type="text"
-                      inputMode="decimal"
-                      placeholder="/ 10"
-                      max={10}
-                      min={0}
-                      value={cat2Data.value}
-                      className={`h-8 text-center text-xs ${cat2Data.isInvalid
-                          ? 'border-destructive/50 ring-2 ring-destructive/20'
-                          : ''
-                        }`}
-                      onChange={(e) =>
-                        handleInputChange(
-                          e.target.value,
-                          'cat2',
-                          subject.alias,
-                          10,
-                        )
-                      }
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor={`cat3-${subject.alias}`}
-                      className="mb-0.5 block text-center text-[10px] font-medium text-muted-foreground"
-                    >
-                      CAT 3
-                    </label>
-                    <Input
-                      id={`cat3-${subject.alias}`}
-                      type="text"
-                      inputMode="decimal"
-                      placeholder="/ 10"
-                      max={10}
-                      min={0}
-                      value={cat3Data.value}
-                      className={`h-8 text-center text-xs ${cat3Data.isInvalid
-                          ? 'border-destructive/50 ring-2 ring-destructive/20'
-                          : ''
-                        }`}
-                      onChange={(e) =>
-                        handleInputChange(
-                          e.target.value,
-                          'cat3',
-                          subject.alias,
-                          10,
-                        )
-                      }
-                    />
+                      {normalizedMSE !== null ? normalizedMSE : '0'}{' '}
+                      <span className="font-normal opacity-70">/ {mseScale}</span>
+                    </span>
                   </div>
                 </div>
+              </Field>
+            )}
 
-                {/* Direct / Total Input */}
-                <div className="flex items-center gap-2 pt-0.5">
-                  <span className="shrink-0 text-[11px] font-medium text-muted-foreground">
-                    Total CIA:
-                  </span>
+            {/* ── Method A: CIA /30 ── */}
+            {activeMethod === 'A' && (
+              <Field
+                data-invalid={ciaData.isInvalid}
+                className="flex flex-col justify-between"
+              >
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <FieldLabel
+                      htmlFor={`cia-${subject.alias}`}
+                      className="text-xs font-medium"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        CIA Marks
+                        {ciaData.isInvalid && (
+                          <span className="text-[10px] font-semibold text-destructive">
+                            Invalid!
+                          </span>
+                        )}
+                      </span>
+                    </FieldLabel>
+                    <span className="text-[10px] font-medium text-muted-foreground">
+                      Out of 30
+                    </span>
+                  </div>
                   <Input
                     id={`cia-${subject.alias}`}
                     type="text"
                     inputMode="decimal"
-                    placeholder="or enter total / 30"
-                    max={30}
+                    placeholder="Out of 30 Marks"
+                    max={maxCIA}
                     min={0}
                     value={ciaData.value}
-                    className={`h-7 text-xs ${ciaData.isInvalid
+                    className={`h-8 text-xs ${
+                      ciaData.isInvalid
                         ? 'border-destructive/50 ring-2 ring-destructive/20'
                         : ''
-                      }`}
+                    }`}
                     onChange={(e) =>
-                      handleInputChange(
-                        e.target.value,
-                        'cia',
-                        subject.alias,
-                        30,
-                      )
+                      handleInputChange(e.target.value, 'cia', subject.alias, maxCIA)
                     }
                   />
+                  <div className="flex items-center justify-between pt-1 text-[11px] text-muted-foreground">
+                    <span>Internal (MSE + CIA):</span>
+                    <span className="font-semibold text-primary">
+                      {Math.round((normalizedMSE || 0) + (ciaNum || 0))}{' '}
+                      <span className="font-normal opacity-70">/ 60</span>
+                    </span>
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <div className="space-y-2">
+              </Field>
+            )}
+
+            {/* ── Method B: Practical /20 + CAT /20 ── */}
+            {activeMethod === 'B' && (
+              <>
+                <Field
+                  data-invalid={practicalData.isInvalid}
+                  className="flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <FieldLabel
+                        htmlFor={`practical-${subject.alias}`}
+                        className="text-xs font-medium"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          Practical Marks
+                          {practicalData.isInvalid && (
+                            <span className="text-[10px] font-semibold text-destructive">
+                              Invalid!
+                            </span>
+                          )}
+                        </span>
+                      </FieldLabel>
+                      <span className="text-[10px] font-medium text-muted-foreground">
+                        Out of 20
+                      </span>
+                    </div>
+                    <Input
+                      id={`practical-${subject.alias}`}
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="Out of 20 Marks"
+                      max={20}
+                      min={0}
+                      value={practicalData.value}
+                      className={`h-8 text-xs ${
+                        practicalData.isInvalid
+                          ? 'border-destructive/50 ring-2 ring-destructive/20'
+                          : ''
+                      }`}
+                      onChange={(e) =>
+                        handleInputChange(e.target.value, 'practical', subject.alias, 20)
+                      }
+                    />
+                  </div>
+                </Field>
+
+                <Field
+                  data-invalid={catData.isInvalid}
+                  className="flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <FieldLabel
+                        htmlFor={`cat-${subject.alias}`}
+                        className="text-xs font-medium"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          CAT Marks
+                          {catData.isInvalid && (
+                            <span className="text-[10px] font-semibold text-destructive">
+                              Invalid!
+                            </span>
+                          )}
+                        </span>
+                      </FieldLabel>
+                      <span className="text-[10px] font-medium text-muted-foreground">
+                        Out of 20
+                      </span>
+                    </div>
+                    <Input
+                      id={`cat-${subject.alias}`}
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="Out of 20 Marks"
+                      max={20}
+                      min={0}
+                      value={catData.value}
+                      className={`h-8 text-xs ${
+                        catData.isInvalid
+                          ? 'border-destructive/50 ring-2 ring-destructive/20'
+                          : ''
+                      }`}
+                      onChange={(e) =>
+                        handleInputChange(e.target.value, 'cat', subject.alias, 20)
+                      }
+                    />
+                    <div className="flex items-center justify-between pt-1 text-[11px] text-muted-foreground">
+                      <span>CIA (Practical + CAT):</span>
+                      <span className="font-semibold text-primary">
+                        {ciaFromBC}{' '}
+                        <span className="font-normal opacity-70">/ 40</span>
+                      </span>
+                    </div>
+                  </div>
+                </Field>
+
+                <div className="flex items-center justify-between pt-1 text-[11px] text-muted-foreground">
+                  <span>Internal (MSE + CAT + Practical):</span>
+                  <span className="font-semibold text-primary">
+                    {Math.round((normalizedMSE || 0) + ciaFromBC)}{' '}
+                    <span className="font-normal opacity-70">/ 60</span>
+                  </span>
+                </div>
+              </>
+            )}
+
+            {/* ── Method C: Direct Total /60 ── */}
+            {activeMethod === 'C' && (
+              <Field
+                data-invalid={internalDirectData.isInvalid}
+                className="flex flex-col justify-between"
+              >
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <FieldLabel
+                      htmlFor={`internal-direct-${subject.alias}`}
+                      className="text-xs font-medium"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        Total Internal Marks
+                        {internalDirectData.isInvalid && (
+                          <span className="text-[10px] font-semibold text-destructive">
+                            Invalid!
+                          </span>
+                        )}
+                      </span>
+                    </FieldLabel>
+                    <span className="text-[10px] font-medium text-muted-foreground">
+                      Out of 60
+                    </span>
+                  </div>
+                  <Input
+                    id={`internal-direct-${subject.alias}`}
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="Enter total internal / 60"
+                    max={60}
+                    min={0}
+                    value={internalDirectData.value}
+                    className={
+                      internalDirectData.isInvalid
+                        ? 'h-8 text-xs border-destructive/50 ring-2 ring-destructive/20'
+                        : 'h-8 text-xs'
+                    }
+                    onChange={(e) =>
+                      handleInputChange(e.target.value, 'internalDirect', subject.alias, 60)
+                    }
+                  />
+                  <div className="pt-1 text-[11px] text-muted-foreground">
+                    Replaces MSE + CIA entry
+                  </div>
+                </div>
+              </Field>
+            )}
+          </FieldGroup>
+        </>
+      ) : (
+        /* ── Non-standard subjects: simple MSE + CIA input ── */
+        <FieldGroup className="grid basis-full grid-cols-1 gap-3.5 pt-1 sm:grid-cols-2">
+          {subject.mse && (
+            <Field
+              data-invalid={mseData.isInvalid}
+              className="flex flex-col justify-between"
+            >
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <FieldLabel
+                    htmlFor={`mse-${subject.alias}`}
+                    className="text-xs font-medium"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      MSE Marks
+                      {mseData.isInvalid && (
+                        <span className="text-[10px] font-semibold text-destructive">
+                          Invalid!
+                        </span>
+                      )}
+                    </span>
+                  </FieldLabel>
+                  <span className="text-[10px] font-medium text-muted-foreground">
+                    Out of 40 (→ 30)
+                  </span>
+                </div>
                 <Input
-                  id={`cia-${subject.alias}`}
+                  id={`mse-${subject.alias}`}
                   type="text"
                   inputMode="decimal"
-                  placeholder={creditInfo.placeholder}
-                  max={creditInfo.maxCIAMarks}
+                  placeholder="Out of 40 Marks"
+                  max={maxMSE}
                   min={0}
-                  value={ciaData.value}
-                  className={`h-8 text-xs ${ciaData.isInvalid
-                      ? 'border-destructive/50 ring-2 ring-destructive/20'
-                      : ''
-                    }`}
+                  value={mseData.value}
+                  className={
+                    mseData.isInvalid
+                      ? 'h-8 text-xs border-destructive/50 ring-2 ring-destructive/20'
+                      : 'h-8 text-xs'
+                  }
                   onChange={(e) =>
-                    handleInputChange(
-                      e.target.value,
-                      'cia',
-                      subject.alias,
-                      creditInfo.maxCIAMarks,
-                    )
+                    handleInputChange(e.target.value, 'mse', subject.alias, maxMSE)
                   }
                 />
                 <div className="flex items-center justify-between pt-1 text-[11px] text-muted-foreground">
-                  <span>Score:</span>
+                  <span>Scaled (to 30):</span>
                   <span
-                    className={`font-semibold ${ciaData.isInvalid ? 'text-destructive' : 'text-primary'
-                      }`}
+                    className={`font-semibold ${
+                      mseData.isInvalid ? 'text-destructive' : 'text-primary'
+                    }`}
                   >
-                    {ciaData.value !== '' && !ciaData.isInvalid
-                      ? ciaData.value
-                      : '0'}{' '}
-                    <span className="font-normal opacity-70">
-                      / {creditInfo.maxCIAMarks}
-                    </span>
+                    {normalizedMSE !== null ? normalizedMSE : '0'}{' '}
+                    <span className="font-normal opacity-70">/ 30</span>
                   </span>
                 </div>
               </div>
-            )}
-          </div>
-        </Field>
-      </FieldGroup>
+            </Field>
+          )}
+
+          <Field
+            data-invalid={ciaData.isInvalid}
+            className="flex flex-col justify-between"
+          >
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <FieldLabel
+                  htmlFor={`cia-${subject.alias}`}
+                  className="text-xs font-medium"
+                >
+                  <span className="flex items-center gap-1.5">
+                    CIA Marks
+                    {ciaData.isInvalid && (
+                      <span className="text-[10px] font-semibold text-destructive">
+                        Invalid!
+                      </span>
+                    )}
+                  </span>
+                </FieldLabel>
+                <span className="text-[10px] font-medium text-muted-foreground">
+                  Out of {maxCIA}
+                </span>
+              </div>
+              <Input
+                id={`cia-${subject.alias}`}
+                type="text"
+                inputMode="decimal"
+                placeholder={`Out of ${maxCIA} Marks`}
+                max={maxCIA}
+                min={0}
+                value={ciaData.value}
+                className={`h-8 text-xs ${
+                  ciaData.isInvalid
+                    ? 'border-destructive/50 ring-2 ring-destructive/20'
+                    : ''
+                }`}
+                onChange={(e) =>
+                  handleInputChange(e.target.value, 'cia', subject.alias, maxCIA)
+                }
+              />
+              <div className="flex items-center justify-between pt-1 text-[11px] text-muted-foreground">
+                <span>Score:</span>
+                <span
+                  className={`font-semibold ${
+                    ciaData.isInvalid ? 'text-destructive' : 'text-primary'
+                  }`}
+                >
+                  {ciaData.value !== '' && !ciaData.isInvalid ? ciaNum : '0'}{' '}
+                  <span className="font-normal opacity-70">/ {maxCIA}</span>
+                </span>
+              </div>
+            </div>
+          </Field>
+        </FieldGroup>
+      )}
     </Item>
   );
 });
@@ -789,19 +976,44 @@ const FirstYear = ({ selectedCycle, selectedSemester, targetSGPA, onSummaryChang
       const subjectMarks = marks[subject.alias] || {};
       const mseData = subjectMarks.mse || DEFAULT_FIELD;
       const ciaData = subjectMarks.cia || DEFAULT_FIELD;
+      const practicalData = subjectMarks.practical || DEFAULT_FIELD;
+      const catData = subjectMarks.cat || DEFAULT_FIELD;
+      const internalDirectData = subjectMarks.internalDirect || DEFAULT_FIELD;
+      const methodData = subjectMarks.method || DEFAULT_FIELD;
 
-      const mseValue = parseFloat(mseData.value) || 0;
-      const ciaValue = parseFloat(ciaData.value) || 0;
+      const allowedMethods = subject.practical === true ? ['A', 'B', 'C'] : ['A', 'C'];
+      const methodValue = allowedMethods.includes(methodData.value)
+        ? methodData.value
+        : 'A';
 
       const hasMseEntered = mseData.value !== '';
+      const hasPracticalEntered = practicalData.value !== '';
+      const hasCatEntered = catData.value !== '';
       const hasCiaEntered = ciaData.value !== '';
+      const hasInternalDirectEntered = internalDirectData.value !== '';
       const hasMarksEntered =
-        (subject.mse ? hasMseEntered : false) || hasCiaEntered;
+        (subject.mse ? hasMseEntered : false) ||
+        hasPracticalEntered ||
+        hasCatEntered ||
+        hasCiaEntered ||
+        hasInternalDirectEntered;
       const hasInvalidMarks =
-        (subject.mse && mseData.isInvalid) || ciaData.isInvalid;
+        (subject.mse && mseData.isInvalid) ||
+        practicalData.isInvalid ||
+        catData.isInvalid ||
+        ciaData.isInvalid ||
+        internalDirectData.isInvalid;
 
       if (hasSSE(subject)) {
-        const internal = calculateInternal(mseValue, ciaValue, subject);
+        const internal = getEffectiveInternal({
+          mseRaw: mseData.value,
+          method: methodValue,
+          ciaRaw: ciaData.value,
+          practicalRaw: practicalData.value,
+          catRaw: catData.value,
+          internalDirectRaw: internalDirectData.value,
+          subject,
+        });
         const achievable = getAchievableGrades(internal);
         const target = targetGrades[subject.alias];
         let sseInfo = null;
@@ -831,7 +1043,16 @@ const FirstYear = ({ selectedCycle, selectedSemester, targetSGPA, onSummaryChang
           hasInvalidMarks,
         };
       } else {
-        const total = getNonSSETotal(mseValue, ciaValue, subject);
+        const internal = getEffectiveInternal({
+          mseRaw: mseData.value,
+          method: methodValue,
+          ciaRaw: ciaData.value,
+          practicalRaw: practicalData.value,
+          catRaw: catData.value,
+          internalDirectRaw: internalDirectData.value,
+          subject,
+        });
+        const total = getNonSSETotalFromInternal(internal, subject);
         const gradeInfo = getGradeFromMarks(total);
 
         return {
