@@ -23,7 +23,6 @@ import {
   X,
   Copy,
   Check,
-  FileText,
   AlertTriangle,
   ArrowRight,
   Sliders,
@@ -626,9 +625,8 @@ const App = () => {
                             key={tick}
                             type="button"
                             onClick={() => setTargetCgpa(pt.toFixed(2))}
-                            className={`cursor-pointer transition-colors hover:text-foreground ${
-                              isSelected ? 'font-bold text-primary underline' : ''
-                            }`}
+                            className={`cursor-pointer transition-colors hover:text-foreground ${isSelected ? 'font-bold text-primary underline' : ''
+                              }`}
                           >
                             {tick}
                           </button>
@@ -646,19 +644,17 @@ const App = () => {
                 return (
                   <div
                     role="status"
-                    className={`flex flex-col justify-between gap-3 rounded-lg border p-4 transition-colors md:flex-row md:items-center ${
-                      isUnachievable
+                    className={`flex flex-col justify-between gap-3 rounded-lg border p-4 transition-colors md:flex-row md:items-center ${isUnachievable
                         ? 'border-destructive/40 bg-destructive/10 text-foreground'
                         : 'border-primary/30 bg-primary/5 text-foreground'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-start gap-3 text-left">
                       <div
-                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                          isUnachievable
+                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${isUnachievable
                             ? 'bg-destructive/20 text-destructive'
                             : 'bg-primary/20 text-primary'
-                        }`}
+                          }`}
                       >
                         {isUnachievable ? (
                           <AlertTriangle className="h-4 w-4" aria-hidden="true" />
@@ -672,11 +668,10 @@ const App = () => {
                             Required Semester SGPA
                           </span>
                           <span
-                            className={`rounded px-1.5 py-0.2 text-[10px] font-bold ${
-                              isUnachievable
+                            className={`rounded px-1.5 py-0.2 text-[10px] font-bold ${isUnachievable
                                 ? 'bg-destructive text-white'
                                 : 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300'
-                            }`}
+                              }`}
                           >
                             {isUnachievable ? 'Exceeds 10.0' : 'Achievable'}
                           </span>
@@ -693,9 +688,8 @@ const App = () => {
                           Target SGPA
                         </div>
                         <div
-                          className={`text-xl font-bold tracking-tight ${
-                            isUnachievable ? 'text-destructive' : 'text-primary'
-                          }`}
+                          className={`text-xl font-bold tracking-tight ${isUnachievable ? 'text-destructive' : 'text-primary'
+                            }`}
                         >
                           {reqSGPAInfo.requiredSGPA > 0
                             ? reqSGPAInfo.requiredSGPA.toFixed(2)
@@ -801,15 +795,22 @@ const App = () => {
           </a>
 
           <a
-            id="syllabus-link"
-            href="https://www.dsu.edu.in/images/Engineering/DataScience-dept/Syllabus/2023-2027_Batch.pdf"
+            id="github-link-towards-that"
+            href="https://github.com/towards-that"
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="Official DSU Engineering Syllabus Reference"
+            aria-label="GitHub profile of towards-that"
             className="flex items-center gap-1.5 transition-colors hover:text-foreground"
           >
-            <FileText className="h-4 w-4" aria-hidden="true" />
-            <span>DSU Syllabus Scheme</span>
+            <svg
+              className="h-4 w-4 fill-current"
+              viewBox="0 0 24 24"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
+            >
+              <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
+            </svg>
+            <span>Shreyas K N</span>
           </a>
 
           <button
