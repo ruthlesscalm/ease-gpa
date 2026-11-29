@@ -55,6 +55,15 @@ const STORAGE_KEYS = {
   TARGET_GRADES: 'ease-gpa-target-grades',
 };
 
+function loadJSON(key, fallback = {}) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 const App = () => {
   const [selectedSemester, setSelectedSemester] = useState(
     () => localStorage.getItem(STORAGE_KEYS.SEMESTER) || '',
@@ -179,6 +188,72 @@ const App = () => {
   const semNum = selectedSemester ? Number(selectedSemester) : null;
   const isFirstYear = semNum !== null && semNum <= 2;
   const isHigherSem = semNum !== null && semNum > 2;
+
+  // ── Shared marks state (owned here so subject cards + sidebar both edit it) ──
+  const storagePrefix =
+    selectedSemester && (isFirstYear ? selectedCycle : selectedBranch)
+      ? `${isFirstYear ? selectedCycle : selectedBranch}-${selectedSemester}`
+      : '';
+  const marksKey = storagePrefix
+    ? `${STORAGE_KEYS.MARKS}-${storagePrefix}`
+    : '';
+
+  const [marks, setMarks] = useState(() =>
+    marksKey ? loadJSON(marksKey) : {},
+  );
+
+  // Re-load marks when the active term/stream changes
+  useEffect(() => {
+    if (marksKey) setMarks(loadJSON(marksKey));
+  }, [marksKey]);
+
+  // Persist marks to localStorage
+  useEffect(() => {
+    if (marksKey) localStorage.setItem(marksKey, JSON.stringify(marks));
+  }, [marks, marksKey]);
+
+  const handleInputChange = useCallback((value, field, alias, max) => {
+    const numValue = parseFloat(value);
+    const isInvalid =
+      value !== '' && (numValue > max || numValue < 0 || isNaN(numValue));
+
+    setMarks((prev) => {
+      const currentSubject = prev[alias] || {};
+      const updatedSubject = {
+        ...currentSubject,
+        [field]: { value, isInvalid },
+      };
+
+      // If one of the CAT fields changed, automatically update the CIA total
+      if (field === 'cat1' || field === 'cat2' || field === 'cat3') {
+        const c1 = field === 'cat1' ? value : currentSubject.cat1?.value || '';
+        const c2 = field === 'cat2' ? value : currentSubject.cat2?.value || '';
+        const c3 = field === 'cat3' ? value : currentSubject.cat3?.value || '';
+
+        const sum =
+          (parseFloat(c1) || 0) + (parseFloat(c2) || 0) + (parseFloat(c3) || 0);
+        const hasAnyCat = c1 !== '' || c2 !== '' || c3 !== '';
+        const catInvalid =
+          (c1 !== '' &&
+            (parseFloat(c1) > 10 || parseFloat(c1) < 0 || isNaN(parseFloat(c1)))) ||
+          (c2 !== '' &&
+            (parseFloat(c2) > 10 || parseFloat(c2) < 0 || isNaN(parseFloat(c2)))) ||
+          (c3 !== '' &&
+            (parseFloat(c3) > 10 || parseFloat(c3) < 0 || isNaN(parseFloat(c3)))) ||
+          sum > 30;
+
+        updatedSubject.cia = {
+          value: hasAnyCat ? String(Math.round(sum * 100) / 100) : '',
+          isInvalid: catInvalid,
+        };
+      }
+
+      return {
+        ...prev,
+        [alias]: updatedSubject,
+      };
+    });
+  }, []);
 
   // Guard against inconsistent localStorage combinations
   useEffect(() => {
@@ -672,6 +747,8 @@ const App = () => {
                     selectedCycle={selectedCycle}
                     selectedSemester={selectedSemester}
                     targetSGPA={reqSGPAInfo?.requiredSGPA}
+                    marks={marks}
+                    handleInputChange={handleInputChange}
                     onSummaryChange={setCalcData}
                   />
                 )}
@@ -682,6 +759,8 @@ const App = () => {
                   selectedBranch={selectedBranch}
                   selectedSemester={selectedSemester}
                   targetSGPA={reqSGPAInfo?.requiredSGPA}
+                  marks={marks}
+                  handleInputChange={handleInputChange}
                   onSummaryChange={setCalcData}
                 />
               )}

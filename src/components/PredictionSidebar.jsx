@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Copy, Check, FileText } from 'lucide-react';
+import { getGradeFromMarks } from '@/lib/grading';
 
 const BADGE_DOT_COLORS = [
   'bg-blue-600',
@@ -218,49 +219,118 @@ ${results
             Subject Breakdown
           </span>
 
-          <div className="flex flex-col divide-y divide-border/40">
-            {results.map((r, idx) => {
-              const dotColor = BADGE_DOT_COLORS[idx % BADGE_DOT_COLORS.length];
-              const marksDisplay =
-                r.totalMarks != null
-                  ? Math.round(r.totalMarks * 10) / 10
-                  : Math.round(r.internal * 10) / 10;
+          <table className="w-full border-collapse text-[10px]">
+            <thead>
+              <tr className="border-b border-border/60 text-muted-foreground">
+                <th scope="col" className="py-1.5 pr-1 text-left text-[9px] font-semibold uppercase tracking-wider">
+                  Subject
+                </th>
+                <th scope="col" className="py-1.5 px-1 text-right text-[9px] font-semibold uppercase tracking-wider">
+                  CIA /60
+                </th>
+                <th scope="col" className="py-1.5 px-1 text-right text-[9px] font-semibold uppercase tracking-wider">
+                  SEE /40
+                </th>
+                <th scope="col" className="py-1.5 px-1 text-right text-[9px] font-semibold uppercase tracking-wider">
+                  Total /100
+                </th>
+                <th scope="col" className="py-1.5 px-1 text-right text-[9px] font-semibold uppercase tracking-wider">
+                  Credits × Points
+                </th>
+                <th scope="col" className="py-1.5 pl-1 text-right text-[9px] font-semibold uppercase tracking-wider">
+                  Grade
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {results.map((r, idx) => {
+                const dotColor = BADGE_DOT_COLORS[idx % BADGE_DOT_COLORS.length];
 
-              return (
-                <div
-                  key={r.alias}
-                  className="flex items-center justify-between py-2 first:pt-0 last:pb-0"
-                >
-                  {/* Left: Dot + Alias + Marks */}
-                  <div className="flex items-center gap-2">
-                    <span className={`h-2 w-2 rounded-full ${dotColor}`} />
-                    <span className="text-xs font-bold text-foreground">
-                      {r.alias}
-                    </span>
-                    <span className="text-xs font-medium text-muted-foreground">
-                      {marksDisplay}
-                    </span>
-                  </div>
+                // CIA (internal marks out of 60)
+                const cia = r.internal ?? 0;
+                const hasInternal =
+                  cia > 0 || r.totalMarks != null || r.hasMarksEntered;
+                const ciaDisplay = hasInternal ? cia.toFixed(1) : '—';
 
-                  {/* Right: Credits x Points + Grade Pill */}
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-[11px] font-medium text-muted-foreground">
-                      {r.credits}cr × {r.gradePoints ?? 0}
-                    </span>
-                    <span
-                      className={`inline-flex w-7 items-center justify-center rounded-md border px-1 py-0.5 text-[10px] font-bold ${r.grade
-                        ? GRADE_BADGE_STYLES[r.grade] ||
-                        'border-border bg-muted/50'
-                        : 'border-dashed border-border/80 text-muted-foreground'
-                        }`}
-                    >
-                      {r.grade || '—'}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                // SEE /40 taken from the target value:
+                // per-subject target grade -> SSE needed, scaled to /40
+                const hasTarget = Boolean(r.targetGrade) && r.sseInfo != null;
+                const see = hasTarget ? (r.sseInfo.sseScaled ?? 0) : null;
+                const seeDisplay =
+                  r.type === 'non-exam'
+                    ? '—'
+                    : hasTarget
+                      ? see.toFixed(1)
+                      : '—';
+
+                // Total /100 = CIA + SEE (scaled to /40)
+                let total = null;
+                if (r.type === 'non-exam') {
+                  total = r.totalMarks ?? null;
+                } else if (hasInternal && hasTarget) {
+                  total = Math.min(100, cia + see);
+                } else if (hasInternal) {
+                  total = r.totalMarks ?? cia;
+                }
+                const totalDisplay =
+                  total != null && total > 0 ? total.toFixed(1) : '—';
+
+                // Grade + grade points from the displayed total
+                let grade = r.grade || '—';
+                let gradePoints = r.gradePoints ?? 0;
+                if (total != null && total > 0) {
+                  const gi = getGradeFromMarks(total);
+                  grade = gi.grade;
+                  gradePoints = gi.points;
+                }
+                const hasGrade = grade !== '—';
+
+                return (
+                  <tr
+                    key={r.alias}
+                    className="border-b border-border/40 last:border-0"
+                  >
+                    {/* Subject */}
+                    <td className="py-2 pr-1">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className={`h-2 w-2 rounded-full ${dotColor}`} />
+                        <span className="font-bold text-foreground truncate">
+                          {r.alias}
+                        </span>
+                      </div>
+                    </td>
+                    {/* CIA /60 */}
+                    <td className="py-2 px-1 text-right text-muted-foreground whitespace-nowrap">
+                      {ciaDisplay}
+                    </td>
+                    {/* SEE /40 */}
+                    <td className="py-2 px-1 text-right text-muted-foreground whitespace-nowrap">
+                      {seeDisplay}
+                    </td>
+                    {/* Total /100 */}
+                    <td className="py-2 px-1 text-right font-semibold whitespace-nowrap">
+                      {totalDisplay}
+                    </td>
+                    {/* Credits x Points */}
+                    <td className="py-2 px-1 text-right text-muted-foreground whitespace-nowrap">
+                      {r.credits}cr × {hasGrade ? gradePoints : 0}
+                    </td>
+                    {/* Grade */}
+                    <td className="py-2 pl-1 text-right">
+                      <span
+                        className={`inline-flex w-7 items-center justify-center rounded-md border px-1 py-0.5 text-[10px] font-bold ${hasGrade && GRADE_BADGE_STYLES[grade]
+                          ? GRADE_BADGE_STYLES[grade]
+                          : 'border-dashed border-border/80 text-muted-foreground'
+                          }`}
+                      >
+                        {grade}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
 
         {/* Action Buttons */}

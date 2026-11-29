@@ -15,7 +15,7 @@ import {
   SelectItem,
   SelectLabel,
 } from '@/components/ui/select';
-import { useState, useMemo, useCallback, useEffect, memo } from 'react';
+import { useState, useMemo, useEffect, memo } from 'react';
 import { CheckCircle, XCircle } from 'lucide-react';
 import {
   GRADE_TABLE,
@@ -239,6 +239,7 @@ const SubjectItem = memo(function SubjectItem({
   const practicalData = subjectState.practical || DEFAULT_FIELD;
   const catData = subjectState.cat || DEFAULT_FIELD;
   const internalDirectData = subjectState.internalDirect || DEFAULT_FIELD;
+  const seeData = subjectState.see || DEFAULT_FIELD;
   const method = subjectState.method?.value || 'A';
   // Non-practical subjects only offer A (MSE + CIA) and C (direct total).
   // Practical subjects also get B (MSE + CAT + Practical).
@@ -711,6 +712,75 @@ const SubjectItem = memo(function SubjectItem({
           </Field>
         </FieldGroup>
       )}
+
+      {/* ── SEE Marks (External Exam) ── */}
+      {hasSSE(subject) && (
+        <Field
+          data-invalid={seeData.isInvalid}
+          className="flex flex-col justify-between pt-3 border-t border-border/40"
+        >
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <FieldLabel
+                htmlFor={`see-${subject.alias}`}
+                className="text-xs font-medium"
+              >
+                <span className="flex items-center gap-1.5">
+                  SEE Marks
+                  {seeData.isInvalid && (
+                    <span className="text-[10px] font-semibold text-destructive">
+                      Invalid!
+                    </span>
+                  )}
+                </span>
+              </FieldLabel>
+              <span className="text-[10px] font-medium text-muted-foreground">
+                Out of {subject.sseConfig?.maxActual ?? 80}
+              </span>
+            </div>
+            <Input
+              id={`see-${subject.alias}`}
+              type="text"
+              inputMode="decimal"
+              placeholder={`Out of ${
+                subject.sseConfig?.maxActual ?? 80
+              } Marks`}
+              max={subject.sseConfig?.maxActual ?? 80}
+              min={0}
+              value={seeData.value}
+              className={`h-8 text-xs ${
+                seeData.isInvalid
+                  ? 'border-destructive/50 ring-2 ring-destructive/20'
+                  : ''
+              }`}
+              onChange={(e) =>
+                handleInputChange(
+                  e.target.value,
+                  'see',
+                  subject.alias,
+                  subject.sseConfig?.maxActual ?? 80,
+                )
+              }
+            />
+            <div className="flex items-center justify-between pt-1 text-[11px] text-muted-foreground">
+              <span>Scaled (to 40):</span>
+              <span
+                className={`font-semibold ${
+                  seeData.isInvalid ? 'text-destructive' : 'text-primary'
+                }`}
+              >
+                {(() => {
+                  const raw = parseFloat(seeData.value);
+                  const max = subject.sseConfig?.maxActual ?? 80;
+                  if (isNaN(raw) || raw < 0 || seeData.isInvalid) return '0';
+                  return Math.round(((raw / max) * 40) * 100) / 100;
+                })()}{' '}
+                <span className="font-normal opacity-70">/ 40</span>
+              </span>
+            </div>
+          </div>
+        </Field>
+      )}
     </Item>
   );
 });
@@ -870,7 +940,6 @@ function NonExamSubjectResult({ subject, totalMarks, grade, gradePoints }) {
   );
 }
 
-const MARKS_KEY = 'ease-gpa-marks';
 const TARGETS_KEY = 'ease-gpa-target-grades';
 
 function loadJSON(key, fallback = {}) {
@@ -883,24 +952,23 @@ function loadJSON(key, fallback = {}) {
 }
 
 // ── Main Component ──
-const FirstYear = ({ selectedCycle, selectedSemester, targetSGPA, onSummaryChange }) => {
+const FirstYear = ({
+  selectedCycle,
+  selectedSemester,
+  targetSGPA,
+  marks,
+  handleInputChange,
+  onSummaryChange,
+}) => {
   const storagePrefix = `${selectedCycle}-${selectedSemester}`;
-  const marksKey = `${MARKS_KEY}-${storagePrefix}`;
   const targetsKey = `${TARGETS_KEY}-${storagePrefix}`;
 
-  const [marks, setMarks] = useState(() => loadJSON(marksKey));
   const [targetGrades, setTargetGrades] = useState(() => loadJSON(targetsKey));
 
-  // Re-load from storage when cycle/semester changes
+  // Re-load target grades from storage when cycle/semester changes
   useEffect(() => {
-    setMarks(loadJSON(marksKey));
     setTargetGrades(loadJSON(targetsKey));
-  }, [marksKey, targetsKey]);
-
-  // Persist marks to localStorage
-  useEffect(() => {
-    localStorage.setItem(marksKey, JSON.stringify(marks));
-  }, [marks, marksKey]);
+  }, [targetsKey]);
 
   // Persist target grades to localStorage
   useEffect(() => {
@@ -910,55 +978,11 @@ const FirstYear = ({ selectedCycle, selectedSemester, targetSGPA, onSummaryChang
   // Listen for storage clear (reset from App)
   useEffect(() => {
     const onStorage = (e) => {
-      if (e.key === marksKey && e.newValue === null) setMarks({});
       if (e.key === targetsKey && e.newValue === null) setTargetGrades({});
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, [marksKey, targetsKey]);
-
-  const handleInputChange = useCallback((value, field, alias, max) => {
-    const numValue = parseFloat(value);
-    const isInvalid =
-      value !== '' && (numValue > max || numValue < 0 || isNaN(numValue));
-
-    setMarks((prev) => {
-      const currentSubject = prev[alias] || {};
-      const updatedSubject = {
-        ...currentSubject,
-        [field]: { value, isInvalid },
-      };
-
-      // If one of the CAT fields changed, automatically update the CIA total
-      if (field === 'cat1' || field === 'cat2' || field === 'cat3') {
-        const c1 = field === 'cat1' ? value : currentSubject.cat1?.value || '';
-        const c2 = field === 'cat2' ? value : currentSubject.cat2?.value || '';
-        const c3 = field === 'cat3' ? value : currentSubject.cat3?.value || '';
-
-        const sum =
-          (parseFloat(c1) || 0) + (parseFloat(c2) || 0) + (parseFloat(c3) || 0);
-        const hasAnyCat = c1 !== '' || c2 !== '' || c3 !== '';
-        const catInvalid =
-          (c1 !== '' &&
-            (parseFloat(c1) > 10 || parseFloat(c1) < 0 || isNaN(parseFloat(c1)))) ||
-          (c2 !== '' &&
-            (parseFloat(c2) > 10 || parseFloat(c2) < 0 || isNaN(parseFloat(c2)))) ||
-          (c3 !== '' &&
-            (parseFloat(c3) > 10 || parseFloat(c3) < 0 || isNaN(parseFloat(c3)))) ||
-          sum > 30;
-
-        updatedSubject.cia = {
-          value: hasAnyCat ? String(Math.round(sum * 100) / 100) : '',
-          isInvalid: catInvalid,
-        };
-      }
-
-      return {
-        ...prev,
-        [alias]: updatedSubject,
-      };
-    });
-  }, []);
+  }, [targetsKey]);
 
   // Memoize allSubjects so downstream useMemo deps are stable
   const allSubjects = useMemo(() => {
@@ -979,6 +1003,7 @@ const FirstYear = ({ selectedCycle, selectedSemester, targetSGPA, onSummaryChang
       const practicalData = subjectMarks.practical || DEFAULT_FIELD;
       const catData = subjectMarks.cat || DEFAULT_FIELD;
       const internalDirectData = subjectMarks.internalDirect || DEFAULT_FIELD;
+      const seeData = subjectMarks.see || DEFAULT_FIELD;
       const methodData = subjectMarks.method || DEFAULT_FIELD;
 
       const allowedMethods = subject.practical === true ? ['A', 'B', 'C'] : ['A', 'C'];
@@ -991,18 +1016,21 @@ const FirstYear = ({ selectedCycle, selectedSemester, targetSGPA, onSummaryChang
       const hasCatEntered = catData.value !== '';
       const hasCiaEntered = ciaData.value !== '';
       const hasInternalDirectEntered = internalDirectData.value !== '';
+      const hasSeeEntered = seeData.value !== '';
       const hasMarksEntered =
         (subject.mse ? hasMseEntered : false) ||
         hasPracticalEntered ||
         hasCatEntered ||
         hasCiaEntered ||
-        hasInternalDirectEntered;
+        hasInternalDirectEntered ||
+        hasSeeEntered;
       const hasInvalidMarks =
         (subject.mse && mseData.isInvalid) ||
         practicalData.isInvalid ||
         catData.isInvalid ||
         ciaData.isInvalid ||
-        internalDirectData.isInvalid;
+        internalDirectData.isInvalid ||
+        seeData.isInvalid;
 
       if (hasSSE(subject)) {
         const internal = getEffectiveInternal({
@@ -1014,6 +1042,15 @@ const FirstYear = ({ selectedCycle, selectedSemester, targetSGPA, onSummaryChang
           internalDirectRaw: internalDirectData.value,
           subject,
         });
+        const seeNum = parseFloat(seeData.value);
+        const seeScaled =
+          !isNaN(seeNum) && seeNum >= 0 && !seeData.isInvalid
+            ? Math.round(
+                ((seeNum / (subject.sseConfig?.maxActual ?? 80)) * 40) * 100,
+              ) / 100
+            : 0;
+        const totalMarks = Math.round((internal + seeScaled) * 100) / 100;
+        const gradeInfo = getGradeFromMarks(totalMarks);
         const achievable = getAchievableGrades(internal);
         const target = targetGrades[subject.alias];
         let sseInfo = null;
@@ -1033,12 +1070,14 @@ const FirstYear = ({ selectedCycle, selectedSemester, targetSGPA, onSummaryChang
           ...subject,
           type: 'exam',
           internal,
+          see: seeScaled,
+          totalMarks,
+          grade: gradeInfo.grade,
           achievableGrades: achievable,
           targetGrade: target || null,
           sseInfo,
-          gradePoints: target
-            ? (GRADE_TABLE.find((g) => g.grade === target)?.points ?? null)
-            : null,
+          gradePoints:
+            hasMarksEntered && !hasInvalidMarks ? gradeInfo.points : null,
           hasMarksEntered,
           hasInvalidMarks,
         };
