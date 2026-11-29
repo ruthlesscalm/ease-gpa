@@ -128,7 +128,6 @@ const SubjectItem = memo(function SubjectItem({
   const practicalData = subjectState.practical || DEFAULT_FIELD;
   const catData = subjectState.cat || DEFAULT_FIELD;
   const internalDirectData = subjectState.internalDirect || DEFAULT_FIELD;
-  const seeData = subjectState.see || DEFAULT_FIELD;
   const method = subjectState.method?.value || 'A';
   // Non-practical subjects only offer A (MSE + CIA) and C (direct total).
   // Practical subjects also get B (MSE + CAT + Practical).
@@ -602,74 +601,6 @@ const SubjectItem = memo(function SubjectItem({
         </FieldGroup>
       )}
 
-      {/* ── SEE Marks (External Exam) ── */}
-      {subject.sse && (
-        <Field
-          data-invalid={seeData.isInvalid}
-          className="flex flex-col justify-between pt-3 border-t border-border/40"
-        >
-          <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <FieldLabel
-                htmlFor={`see-${subject.alias}`}
-                className="text-xs font-medium"
-              >
-                <span className="flex items-center gap-1.5">
-                  SEE Marks
-                  {seeData.isInvalid && (
-                    <span className="text-[10px] font-semibold text-destructive">
-                      Invalid!
-                    </span>
-                  )}
-                </span>
-              </FieldLabel>
-              <span className="text-[10px] font-medium text-muted-foreground">
-                Out of {subject.sseConfig?.maxActual ?? 80}
-              </span>
-            </div>
-            <Input
-              id={`see-${subject.alias}`}
-              type="text"
-              inputMode="decimal"
-              placeholder={`Out of ${
-                subject.sseConfig?.maxActual ?? 80
-              } Marks`}
-              max={subject.sseConfig?.maxActual ?? 80}
-              min={0}
-              value={seeData.value}
-              className={`h-8 text-xs ${
-                seeData.isInvalid
-                  ? 'border-destructive/50 ring-2 ring-destructive/20'
-                  : ''
-              }`}
-              onChange={(e) =>
-                handleInputChange(
-                  e.target.value,
-                  'see',
-                  subject.alias,
-                  subject.sseConfig?.maxActual ?? 80,
-                )
-              }
-            />
-            <div className="flex items-center justify-between pt-1 text-[11px] text-muted-foreground">
-              <span>Scaled (to 40):</span>
-              <span
-                className={`font-semibold ${
-                  seeData.isInvalid ? 'text-destructive' : 'text-primary'
-                }`}
-              >
-                {(() => {
-                  const raw = parseFloat(seeData.value);
-                  const max = subject.sseConfig?.maxActual ?? 80;
-                  if (isNaN(raw) || raw < 0 || seeData.isInvalid) return '0';
-                  return Math.round(((raw / max) * 40) * 100) / 100;
-                })()}{' '}
-                <span className="font-normal opacity-70">/ 40</span>
-              </span>
-            </div>
-          </div>
-        </Field>
-      )}
     </Item>
   );
 });
@@ -882,7 +813,6 @@ const SecondYear = ({
       const practicalData = subjectMarks.practical || DEFAULT_FIELD;
       const catData = subjectMarks.cat || DEFAULT_FIELD;
       const internalDirectData = subjectMarks.internalDirect || DEFAULT_FIELD;
-      const seeData = subjectMarks.see || DEFAULT_FIELD;
       const methodData = subjectMarks.method || DEFAULT_FIELD;
 
       const allowedMethods = subject.practical === true ? ['A', 'B', 'C'] : ['A', 'C'];
@@ -895,21 +825,18 @@ const SecondYear = ({
       const hasCatEntered = catData.value !== '';
       const hasCiaEntered = ciaData.value !== '';
       const hasInternalDirectEntered = internalDirectData.value !== '';
-      const hasSeeEntered = seeData.value !== '';
       const hasMarksEntered =
         (subject.mse ? hasMseEntered : false) ||
         hasPracticalEntered ||
         hasCatEntered ||
         hasCiaEntered ||
-        hasInternalDirectEntered ||
-        hasSeeEntered;
+        hasInternalDirectEntered;
       const hasInvalidMarks =
         (subject.mse && mseData.isInvalid) ||
         practicalData.isInvalid ||
         catData.isInvalid ||
         ciaData.isInvalid ||
-        internalDirectData.isInvalid ||
-        seeData.isInvalid;
+        internalDirectData.isInvalid;
 
       if (subject.sse) {
         const internal = getEffectiveInternal({
@@ -921,15 +848,6 @@ const SecondYear = ({
           internalDirectRaw: internalDirectData.value,
           subject,
         });
-        const seeNum = parseFloat(seeData.value);
-        const seeScaled =
-          !isNaN(seeNum) && seeNum >= 0 && !seeData.isInvalid
-            ? Math.round(
-                ((seeNum / (subject.sseConfig?.maxActual ?? 80)) * 40) * 100,
-              ) / 100
-            : 0;
-        const totalMarks = Math.round((internal + seeScaled) * 100) / 100;
-        const gradeInfo = getGradeFromMarks(totalMarks);
         const achievable = getAchievableGrades(internal);
         const target = targetGrades[subject.alias];
         let sseInfo = null;
@@ -940,6 +858,12 @@ const SecondYear = ({
             sseInfo = calculateSSENeeded(gradeEntry.min, internal);
           }
         }
+
+        // SEE scaled to /40 taken from the target value (SSE needed for target grade)
+        const seeScaled = sseInfo ? (sseInfo.sseScaled ?? 0) : 0;
+        const totalMarks =
+          Math.round(Math.min(100, internal + seeScaled) * 100) / 100;
+        const gradeInfo = getGradeFromMarks(totalMarks);
 
         return {
           ...subject,

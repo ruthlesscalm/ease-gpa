@@ -99,9 +99,6 @@ export default function PredictionSidebar({
     [results],
   );
 
-  const gradedCount = validResults.length;
-  const totalSubjectCount = results.length;
-
   const countedCredits = useMemo(
     () => validResults.reduce((sum, r) => sum + r.credits, 0),
     [validResults],
@@ -183,36 +180,6 @@ ${results
 
       {/* ── Lower Card Body ── */}
       <div className="flex flex-col gap-5 p-5">
-        {/* 3 Stats Badges */}
-        <div className="grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-2xl border border-border/40 bg-muted/40 p-2.5">
-            <div className="text-base font-black text-foreground">
-              {avgPercentage}%
-            </div>
-            <div className="text-[10px] font-medium text-muted-foreground">
-              Percentage
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-border/40 bg-muted/40 p-2.5">
-            <div className="text-base font-black text-foreground">
-              {countedCredits}/{totalCredits}
-            </div>
-            <div className="text-[10px] font-medium text-muted-foreground">
-              Credits counted
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-border/40 bg-muted/40 p-2.5">
-            <div className="text-base font-black text-foreground">
-              {gradedCount}/{totalSubjectCount}
-            </div>
-            <div className="text-[10px] font-medium text-muted-foreground">
-              Subjects done
-            </div>
-          </div>
-        </div>
-
         {/* Subject Breakdown List */}
         <div className="flex flex-col gap-2.5">
           <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
