@@ -1,5 +1,5 @@
 export const subjects = [
-  { alias: 'PS', name: 'Probability and Statistics', credits: 3, mse: true, sse: true, maxMSE: 40, maxCIA: 30 },
+  { alias: 'APSP', name: 'Applied Statistics & Stochastic Processescs', credits: 3, mse: true, sse: true, maxMSE: 40, maxCIA: 30 },
   { alias: 'DS', name: 'Data Structures', credits: 4, mse: true, sse: true, maxMSE: 40, maxCIA: 30, practical: true },
   { alias: 'CN', name: 'Computer Networks', credits: 4, mse: true, sse: true, maxMSE: 40, maxCIA: 30, practical: true },
   { alias: 'DMGT', name: 'Discrete Mathematics and Graph Theory', credits: 3, mse: true, sse: true, maxMSE: 40, maxCIA: 30 },
