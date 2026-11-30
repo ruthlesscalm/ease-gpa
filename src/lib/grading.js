@@ -88,57 +88,112 @@ export function getNonSSETotalFromInternal(internal, subject) {
   return internal;
 }
 
+const ACHIEVABLE_SLICES = GRADE_TABLE.map((_, i) => GRADE_TABLE.slice(i));
+const EMPTY_ACHIEVABLE = [];
+
 /** Get list of grades achievable given internal marks (max SSE = 40 scaled) */
 export function getAchievableGrades(internalMarks) {
   const maxTotal = internalMarks + 40;
-  return GRADE_TABLE.filter((g) => g.min <= maxTotal);
+  const idx = GRADE_TABLE.findIndex((g) => g.min <= maxTotal);
+  return idx === -1 ? EMPTY_ACHIEVABLE : ACHIEVABLE_SLICES[idx];
+}
+
+/**
+ * Validate a numeric mark input string against [0, max].
+ */
+export function isMarkInvalid(rawValue, max) {
+  if (rawValue === '' || rawValue == null) return false;
+  const trimmed = String(rawValue).trim();
+  if (trimmed === '') return true;
+  const num = Number(trimmed);
+  return isNaN(num) || num < 0 || num > max;
+}
+
+/**
+ * Resolve active MSE/CIA split configuration for a subject.
+ * Supports picking between MSE→30 + CIA/30 and MSE→20 + CIA/40 for exam subjects.
+ */
+export function getSubjectSplitConfig(subject, subjectState = {}, overrides = {}) {
+  const hasMethodSelector =
+    overrides.hasMethodSelector ?? Boolean(subject.mse && subject.sse);
+  const canToggleSplit =
+    overrides.canToggleSplit ??
+    Boolean(hasMethodSelector && subject.practical && subject.mseScale == null);
+  const defaultScale = overrides.defaultMseScale ?? subject.mseScale ?? 30;
+  const rawScale = subjectState.mseScale?.value;
+  const mseScale =
+    canToggleSplit && (rawScale === '20' || rawScale === '30')
+      ? Number(rawScale)
+      : defaultScale;
+  const maxMSE = overrides.maxMSE ?? subject.maxMSE ?? (subject.mse ? 40 : 0);
+  const maxCIA = hasMethodSelector
+    ? 60 - mseScale
+    : (overrides.maxCIA ?? subject.maxCIA ?? 30);
+
+  return { hasMethodSelector, canToggleSplit, mseScale, maxMSE, maxCIA };
 }
 
 /**
  * Compute effective internal marks (out of 60 for MSE subjects) using one of
- * three input methods selected per subject card:
+ * two input methods selected per subject card:
  *
- *   A → MSE (out of 40, scaled to 30) + CIA (out of 30)
- *   B → MSE (out of 40, scaled to 20) + CAT (out of 20) + Practical (out of 20)
- *       Total = 20 + 20 + 20 = 60
- *   C → Total internal entered directly out of 60
+ *   A → Separate: MSE (out of maxMSE, scaled to mseScale: 30 or 20) + CIA (out of 30 or 40)
+ *   C → Combined: Total internal entered directly out of 60
  *
- * For non-MSE subjects, MSE contribution is 0 and CIA/Practical+CAT/direct
- * provide the internal marks.
+ * For non-MSE subjects, MSE contribution is 0 and CIA provides the internal marks.
  */
 export function getEffectiveInternal({
   mseRaw,
   method,
+  mseScale = 30,
   ciaRaw,
-  practicalRaw,
-  catRaw,
   internalDirectRaw,
   subject,
 }) {
-  const mseVal = parseFloat(mseRaw) || 0;
+  const maxMSE = subject.maxMSE || 40;
 
-  // Method C: direct total internal entry
+  // Method C: direct total internal entry out of 60
   if (method === 'C') {
     const direct = parseFloat(internalDirectRaw);
-    if (internalDirectRaw !== '' && !isNaN(direct)) return direct;
+    return internalDirectRaw !== '' && !isNaN(direct) ? direct : 0;
   }
 
-  // Method B: MSE /40 → 20 + CAT /20 + Practical /20 = 60
-  if (method === 'B') {
-    const mseScaledB = subject.mse
-      ? Math.round(((mseVal / 40) * 20) * 100) / 100
-      : 0;
-    const practical = parseFloat(practicalRaw) || 0;
-    const cat = parseFloat(catRaw) || 0;
-    return mseScaledB + practical + cat;
-  }
-
-  // Method A (and fallback): MSE /40 → 30 + CIA /30 = 60
+  // Method A (and fallback): MSE /maxMSE → mseScale (30 or 20) + CIA = 60
+  const mseVal = parseFloat(mseRaw) || 0;
   const mseScaled = subject.mse
-    ? Math.round(((mseVal / 40) * 30) * 100) / 100
+    ? Math.round(((mseVal / maxMSE) * mseScale) * 100) / 100
     : 0;
   const ciaVal = parseFloat(ciaRaw) || 0;
   return mseScaled + ciaVal;
+}
+
+/**
+ * Determine whether marks are entered or invalid for the active input method.
+ */
+export function getSubjectInputStatus({
+  subject,
+  hasMethodSelector,
+  methodValue,
+  maxMSE,
+  maxCIA,
+  mseData,
+  ciaData,
+  internalDirectData,
+}) {
+  if (hasMethodSelector && methodValue === 'C') {
+    return {
+      hasMarksEntered: internalDirectData.value !== '',
+      hasInvalidMarks: isMarkInvalid(internalDirectData.value, 60),
+    };
+  }
+
+  return {
+    hasMarksEntered:
+      (subject.mse ? mseData.value !== '' : false) || ciaData.value !== '',
+    hasInvalidMarks:
+      (subject.mse && isMarkInvalid(mseData.value, maxMSE)) ||
+      isMarkInvalid(ciaData.value, maxCIA),
+  };
 }
 
 /**
@@ -212,4 +267,146 @@ export function calculateSGPA(subjectResults) {
 
   if (totalCredits === 0) return null;
   return Math.round((weightedSum / totalCredits) * 100) / 100;
+}
+
+const DEFAULT_FIELD = { value: '', isInvalid: false };
+const EMPTY_SUMMARY_RESULTS = [];
+
+/**
+ * Compute per-subject results, SGPA, and credit totals in a single pass.
+ * Used synchronously via useMemo to avoid cascading effect updates on keystrokes.
+ */
+export function computeTermSummary({
+  subjects,
+  marks,
+  targetGrades,
+  isExamSubject = (subject) => Boolean(subject.sse),
+  getSplitOverrides,
+}) {
+  if (!subjects || subjects.length === 0) {
+    return {
+      results: EMPTY_SUMMARY_RESULTS,
+      sgpa: null,
+      totalCredits: 0,
+      hasAnyMarks: false,
+    };
+  }
+
+  let totalCredits = 0;
+  let hasAnyMarks = false;
+  let validCredits = 0;
+  let validWeightedSum = 0;
+
+  const results = subjects.map((subject) => {
+    totalCredits += subject.credits;
+    const subjectMarks = marks[subject.alias] || {};
+    const mseData = subjectMarks.mse || DEFAULT_FIELD;
+    const ciaData = subjectMarks.cia || DEFAULT_FIELD;
+    const internalDirectData = subjectMarks.internalDirect || DEFAULT_FIELD;
+    const methodData = subjectMarks.method || DEFAULT_FIELD;
+
+    const overrides = getSplitOverrides ? getSplitOverrides(subject) : undefined;
+    const { hasMethodSelector, mseScale, maxMSE, maxCIA } =
+      getSubjectSplitConfig(subject, subjectMarks, overrides);
+    const methodValue =
+      hasMethodSelector && methodData.value === 'C' ? 'C' : 'A';
+
+    const { hasMarksEntered, hasInvalidMarks } = getSubjectInputStatus({
+      subject,
+      hasMethodSelector,
+      methodValue,
+      maxMSE,
+      maxCIA,
+      mseData,
+      ciaData,
+      internalDirectData,
+    });
+
+    if (hasMarksEntered) hasAnyMarks = true;
+
+    const internal = getEffectiveInternal({
+      mseRaw: mseData.value,
+      method: methodValue,
+      mseScale,
+      ciaRaw: ciaData.value,
+      internalDirectRaw: internalDirectData.value,
+      subject,
+    });
+
+    if (isExamSubject(subject)) {
+      const achievable = getAchievableGrades(internal);
+      const target = targetGrades[subject.alias] || null;
+      let sseInfo = null;
+
+      if (target) {
+        const gradeEntry = GRADE_TABLE.find((g) => g.grade === target);
+        if (gradeEntry) {
+          sseInfo = calculateSSENeeded(
+            gradeEntry.min,
+            internal,
+            subject.sseConfig,
+          );
+        }
+      }
+
+      const seeScaled = sseInfo ? (sseInfo.sseScaled ?? 0) : 0;
+      const totalMarks =
+        Math.round(Math.min(100, internal + seeScaled) * 100) / 100;
+      const gradeInfo = getGradeFromMarks(totalMarks);
+      const gradePoints =
+        hasMarksEntered && !hasInvalidMarks ? gradeInfo.points : null;
+
+      if (gradePoints != null) {
+        validCredits += subject.credits;
+        validWeightedSum += subject.credits * gradePoints;
+      }
+
+      return {
+        ...subject,
+        type: 'exam',
+        internal,
+        see: seeScaled,
+        totalMarks,
+        grade: gradeInfo.grade,
+        achievableGrades: achievable,
+        targetGrade: target,
+        sseInfo,
+        gradePoints,
+        hasMarksEntered,
+        hasInvalidMarks,
+      };
+    } else {
+      const total = getNonSSETotalFromInternal(internal, subject);
+      const gradeInfo = getGradeFromMarks(total);
+      const gradePoints =
+        hasMarksEntered && !hasInvalidMarks ? gradeInfo.points : null;
+
+      if (gradePoints != null) {
+        validCredits += subject.credits;
+        validWeightedSum += subject.credits * gradePoints;
+      }
+
+      return {
+        ...subject,
+        type: 'non-exam',
+        totalMarks: total,
+        grade: gradeInfo.grade,
+        gradePoints,
+        hasMarksEntered,
+        hasInvalidMarks,
+      };
+    }
+  });
+
+  const sgpa =
+    validCredits === 0
+      ? null
+      : Math.round((validWeightedSum / validCredits) * 100) / 100;
+
+  return {
+    results,
+    sgpa,
+    totalCredits,
+    hasAnyMarks,
+  };
 }

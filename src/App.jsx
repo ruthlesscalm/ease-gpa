@@ -1,7 +1,12 @@
 import FirstYear from '@/components/FirstYear';
 import SecondYear from '@/components/secondyear/SecondYear';
 import PredictionSidebar from '@/components/PredictionSidebar';
-import { branches } from '@/components/secondyear/data';
+import {
+  getFirstYearSubjects,
+  getFirstYearSplitOverrides,
+} from '@/components/firstYearData';
+import { branches, getSubjects } from '@/components/secondyear/data';
+import { computeTermSummary } from '@/lib/grading';
 import { Card } from '@/components/ui/card';
 import {
   Select,
@@ -12,7 +17,14 @@ import {
   SelectItem,
   SelectLabel,
 } from '@/components/ui/select';
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+  memo,
+} from 'react';
 import { useTheme } from '@/context/ThemeContext';
 import {
   Sun,
@@ -63,83 +75,612 @@ function loadJSON(key, fallback = {}) {
   }
 }
 
+function getStoragePrefix(semester, cycle, branch) {
+  if (!semester) return '';
+  const sem = Number(semester);
+  const stream = sem <= 2 ? cycle : branch;
+  return stream ? `${stream}-${semester}` : '';
+}
+
+const AppHeader = memo(function AppHeader({
+  showReset,
+  onReset,
+  theme,
+  onToggleTheme,
+}) {
+  return (
+    <header className="flex w-full items-center justify-between gap-3 border-b border-border pb-4">
+      <div className="flex min-w-0 items-center gap-3.5">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/60 text-primary sm:h-12 sm:w-12 dark:bg-card">
+          <GraduationCap className="h-6 w-6" aria-hidden="true" />
+        </div>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              EaseGPA
+            </span>
+            <span className="rounded border border-border bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+              DSU
+            </span>
+          </div>
+          <p className="truncate text-xs text-muted-foreground sm:text-sm">
+            Engineering SGPA Calculator &amp; Exam Goal Planner
+          </p>
+        </div>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-2.5">
+        {showReset && (
+          <button
+            id="reset-all"
+            type="button"
+            onClick={onReset}
+            aria-label="Reset all inputs"
+            className="flex h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive focus-visible:ring-2 focus-visible:ring-primary sm:h-11"
+          >
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            <span>Reset</span>
+          </button>
+        )}
+
+        <button
+          id="theme-toggle"
+          type="button"
+          onClick={onToggleTheme}
+          aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary sm:h-11 sm:w-11"
+        >
+          {theme === 'dark' ? (
+            <Sun className="h-5 w-5 text-amber-400" aria-hidden="true" />
+          ) : (
+            <Moon className="h-5 w-5 text-slate-700" aria-hidden="true" />
+          )}
+        </button>
+      </div>
+    </header>
+  );
+});
+
+const AcademicSetupPanel = memo(function AcademicSetupPanel({
+  selectedSemester,
+  selectedCycle,
+  selectedBranch,
+  currentCgpa,
+  targetCgpa,
+  semNum,
+  isFirstYear,
+  isHigherSem,
+  hasSelectedStream,
+  reqSGPAInfo,
+  onSemesterChange,
+  onCycleChange,
+  onBranchChange,
+  onCurrentCgpaChange,
+  onTargetCgpaChange,
+  onSliderSnapChange,
+  onSetTargetCgpa,
+}) {
+  return (
+    <>
+      <div className="border-b border-border pb-4">
+        <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+          Step 1 • Configuration
+        </span>
+        <h2 className="mt-0.5 text-lg font-bold text-foreground sm:text-xl">
+          Academic Term &amp; Target CGPA
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Select your current term, stream, and target cumulative score to calculate the required semester SGPA.
+        </p>
+      </div>
+
+      {/* 4 Form Controls */}
+      <div className="grid grid-cols-1 gap-4 @md/panel:grid-cols-2 @3xl/panel:grid-cols-4">
+        {/* 1. Semester */}
+        <div className="flex flex-col gap-1.5 text-left">
+          <label
+            htmlFor="semester-select"
+            className="text-sm font-semibold text-foreground"
+          >
+            1. Semester
+          </label>
+          <Select value={selectedSemester} onValueChange={onSemesterChange}>
+            <SelectTrigger
+              className="h-11 w-full rounded-lg bg-background text-sm transition-colors"
+              id="semester-select"
+            >
+              <SelectValue placeholder="Select semester" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectLabel className="sr-only">Semesters</SelectLabel>
+                {semesters.map((v) => (
+                  <SelectItem value={v.slice(0, 1)} key={v.slice(0, 1)}>
+                    {v}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <span className="text-xs text-muted-foreground">
+            Current study term
+          </span>
+        </div>
+
+        {/* 2. Cycle or Branch */}
+        <div className="flex flex-col gap-1.5 text-left">
+          <label
+            htmlFor={
+              isFirstYear
+                ? 'cycle-select'
+                : isHigherSem
+                  ? 'branch-select'
+                  : 'cycle-branch-disabled'
+            }
+            className="text-sm font-semibold text-foreground"
+          >
+            {isFirstYear ? '2. Cycle' : isHigherSem ? '2. Branch' : '2. Stream'}
+          </label>
+
+          {!selectedSemester ? (
+            <Select disabled>
+              <SelectTrigger
+                className="h-11 w-full cursor-not-allowed rounded-lg bg-muted/40 text-sm opacity-60"
+                id="cycle-branch-disabled"
+              >
+                <SelectValue placeholder="Select sem first" />
+              </SelectTrigger>
+            </Select>
+          ) : isFirstYear ? (
+            <Select value={selectedCycle} onValueChange={onCycleChange}>
+              <SelectTrigger
+                className="h-11 w-full rounded-lg bg-background text-sm transition-colors"
+                id="cycle-select"
+              >
+                <SelectValue placeholder="Select cycle" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectLabel className="sr-only">Cycles</SelectLabel>
+                  <SelectItem value="physics">Physics Cycle</SelectItem>
+                  <SelectItem value="chemistry">Chemistry Cycle</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          ) : (
+            <Select value={selectedBranch} onValueChange={onBranchChange}>
+              <SelectTrigger
+                className="h-11 w-full rounded-lg bg-background text-sm transition-colors"
+                id="branch-select"
+              >
+                <SelectValue placeholder="Select branch" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectLabel className="sr-only">Branches</SelectLabel>
+                  {branches.map((b) => (
+                    <SelectItem value={b.value} key={b.value}>
+                      {b.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          )}
+          <span className="text-xs text-muted-foreground">
+            {isFirstYear
+              ? 'Physics or Chemistry'
+              : isHigherSem
+                ? 'Engineering discipline'
+                : 'Requires semester selection'}
+          </span>
+        </div>
+
+        {/* 3. Prior CGPA */}
+        <div className="flex flex-col gap-1.5 text-left">
+          <label
+            htmlFor="current-cgpa"
+            className="text-sm font-semibold text-foreground"
+          >
+            {semNum === 2 ? '3. 1st Sem CGPA' : '3. Current CGPA'}
+          </label>
+
+          {semNum === 1 ? (
+            <div className="flex h-11 w-full items-center rounded-lg border border-dashed border-border bg-muted/30 px-3 text-sm text-muted-foreground dark:bg-background/40">
+              Starting semester (N/A)
+            </div>
+          ) : (
+            <input
+              id="current-cgpa"
+              type="text"
+              inputMode="decimal"
+              placeholder={semNum === 2 ? 'e.g. 8.20' : 'e.g. 8.15'}
+              disabled={!selectedSemester}
+              value={currentCgpa}
+              onChange={onCurrentCgpaChange}
+              className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground transition-colors focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 dark:bg-background/75 dark:hover:border-foreground/20"
+            />
+          )}
+          <span className="text-xs text-muted-foreground">
+            {semNum === 2
+              ? 'Score from 1st semester'
+              : isHigherSem
+                ? `Cumulative score before sem ${semNum}`
+                : semNum === 1
+                  ? 'First semester baseline'
+                  : 'Select semester first'}
+          </span>
+        </div>
+
+        {/* 4. Target CGPA */}
+        <div className="flex flex-col gap-1.5 text-left">
+          <label
+            htmlFor="target-cgpa"
+            className="text-sm font-semibold text-foreground"
+          >
+            4. Target CGPA
+          </label>
+
+          <input
+            id="target-cgpa"
+            type="text"
+            inputMode="decimal"
+            placeholder="e.g. 8.50"
+            disabled={!selectedSemester}
+            value={targetCgpa}
+            onChange={onTargetCgpaChange}
+            className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground transition-colors focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 dark:bg-background/75 dark:hover:border-foreground/20"
+          />
+          <span className="text-xs text-muted-foreground">
+            {selectedSemester
+              ? `Target CGPA after sem ${selectedSemester}`
+              : 'Select semester first'}
+          </span>
+        </div>
+      </div>
+
+      {/* ── Target CGPA Slider ── */}
+      {selectedSemester && (
+        <div className="rounded-lg border border-border bg-muted/30 p-4 sm:p-5 dark:bg-background/50">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2.5 text-sm font-semibold">
+            <span className="flex items-center gap-2 text-foreground">
+              <Sliders className="h-4 w-4 text-primary" aria-hidden="true" />
+              Adjust Target CGPA
+            </span>
+            <span className="rounded border border-border bg-background px-2.5 py-0.5 text-sm font-bold text-foreground dark:bg-card">
+              {targetCgpa && !isNaN(parseFloat(targetCgpa))
+                ? `${parseFloat(targetCgpa).toFixed(2)} CGPA`
+                : 'Slide or type'}
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-2.5">
+            <input
+              type="range"
+              min="5.0"
+              max="10.0"
+              step="0.01"
+              aria-label="Target CGPA Slider"
+              list="target-slider-ticks"
+              value={
+                targetCgpa && !isNaN(parseFloat(targetCgpa))
+                  ? Math.max(5.0, Math.min(10.0, parseFloat(targetCgpa)))
+                  : 7.5
+              }
+              onChange={onSliderSnapChange}
+              className="h-2.5 w-full cursor-pointer appearance-none rounded-lg bg-muted accent-primary dark:bg-white/10"
+            />
+            <datalist id="target-slider-ticks">
+              {SNAP_POINTS.map((pt) => (
+                <option key={pt} value={pt.toFixed(1)} label={pt.toFixed(1)} />
+              ))}
+            </datalist>
+            <div className="flex justify-between px-0.5 text-xs text-muted-foreground">
+              {SNAP_POINTS.map((pt) => {
+                const tick = pt.toFixed(1);
+                const isHalfStep = pt % 1 !== 0;
+                const isSelected =
+                  targetCgpa &&
+                  !isNaN(parseFloat(targetCgpa)) &&
+                  Math.abs(parseFloat(targetCgpa) - pt) < 0.01;
+                return (
+                  <button
+                    key={tick}
+                    type="button"
+                    onClick={() => onSetTargetCgpa(pt.toFixed(2))}
+                    className={`cursor-pointer transition-colors hover:text-foreground ${
+                      isHalfStep ? 'hidden sm:inline-block' : ''
+                    } ${isSelected ? 'font-bold text-primary underline' : ''}`}
+                  >
+                    {tick}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Required SGPA Roadmap Banner ── */}
+      {reqSGPAInfo &&
+        (() => {
+          const isUnachievable =
+            !reqSGPAInfo.achievable || reqSGPAInfo.requiredSGPA > 10;
+          return (
+            <div
+              role="status"
+              className={`flex flex-col justify-between gap-4 rounded-lg border p-4 transition-colors sm:p-5 md:flex-row md:items-center ${
+                isUnachievable
+                  ? 'border-destructive/40 bg-destructive/10 text-foreground'
+                  : 'border-primary/30 bg-primary/5 text-foreground dark:border-primary/30 dark:bg-primary/10'
+              }`}
+            >
+              <div className="flex items-start gap-3 text-left">
+                <div
+                  className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                    isUnachievable
+                      ? 'bg-destructive/20 text-destructive'
+                      : 'bg-primary/20 text-primary'
+                  }`}
+                >
+                  {isUnachievable ? (
+                    <AlertTriangle className="h-4.5 w-4.5" aria-hidden="true" />
+                  ) : (
+                    <ArrowRight className="h-4.5 w-4.5" aria-hidden="true" />
+                  )}
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-bold tracking-wider uppercase">
+                      Required Semester SGPA
+                    </span>
+                    <span
+                      className={`rounded px-2 py-0.5 text-xs font-bold ${
+                        isUnachievable
+                          ? 'bg-destructive text-white'
+                          : 'bg-emerald-600/15 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                      }`}
+                    >
+                      {isUnachievable ? 'Exceeds 10.0' : 'Achievable'}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {reqSGPAInfo.explanation}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-3.5 rounded-lg border border-border bg-card px-4 py-2.5 dark:bg-background/75">
+                <div className="text-left">
+                  <div className="text-xs font-semibold text-muted-foreground uppercase">
+                    Target SGPA
+                  </div>
+                  <div
+                    className={`text-2xl font-bold tracking-tight ${
+                      isUnachievable ? 'text-destructive' : 'text-primary'
+                    }`}
+                  >
+                    {reqSGPAInfo.requiredSGPA > 0
+                      ? reqSGPAInfo.requiredSGPA.toFixed(2)
+                      : 'Clear All'}
+                  </div>
+                </div>
+                {reqSGPAInfo.maxPossibleCGPA != null && isUnachievable && (
+                  <div className="border-l border-border pl-3.5 text-left">
+                    <div className="text-xs font-semibold text-muted-foreground uppercase">
+                      Max CGPA
+                    </div>
+                    <div className="text-base font-bold text-foreground">
+                      {reqSGPAInfo.maxPossibleCGPA.toFixed(2)}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
+
+      {/* Guided Setup Message if stream not chosen */}
+      {!hasSelectedStream && (
+        <div className="flex items-center gap-3.5 rounded-lg border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground sm:p-5 dark:bg-background/40">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <div>
+            <span className="font-semibold text-foreground">
+              {!selectedSemester
+                ? 'Select your semester above to begin.'
+                : isFirstYear && !selectedCycle
+                  ? 'Select your cycle (Physics or Chemistry) to load the subject curriculum.'
+                  : isHigherSem && !selectedBranch
+                    ? 'Select your engineering branch to load the subject curriculum.'
+                    : 'Complete configuration above to view course strategy.'}
+            </span>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Course internal weights (MSE/CIA/CAT) and exam targets will load automatically.
+            </p>
+          </div>
+        </div>
+      )}
+    </>
+  );
+});
+
+const AppFooter = memo(function AppFooter({ onOpenSupport }) {
+  return (
+    <footer className="mt-auto flex flex-wrap items-center justify-center gap-6 border-t border-border pt-6 pb-4 text-sm text-muted-foreground">
+      <a
+        id="github-link"
+        href="https://github.com/ruthlesscalm"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="GitHub profile of ruthlesscalm"
+        className="flex items-center gap-2 transition-colors hover:text-foreground"
+      >
+        <svg
+          className="h-4.5 w-4.5 fill-current"
+          viewBox="0 0 24 24"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+        >
+          <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
+        </svg>
+        <span>Pavan Gowda S R</span>
+      </a>
+
+      <a
+        id="github-link-towards-that"
+        href="https://github.com/towards-that"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="GitHub profile of towards-that"
+        className="flex items-center gap-2 transition-colors hover:text-foreground"
+      >
+        <svg
+          className="h-4.5 w-4.5 fill-current"
+          viewBox="0 0 24 24"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+        >
+          <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
+        </svg>
+        <span>Shreyas K N</span>
+      </a>
+
+      <button
+        type="button"
+        onClick={onOpenSupport}
+        aria-label="Support the project creator"
+        className="flex cursor-pointer items-center gap-2 transition-colors hover:text-foreground"
+      >
+        <Coffee className="h-4.5 w-4.5" aria-hidden="true" />
+        <span>Support Project</span>
+      </button>
+    </footer>
+  );
+});
+
 const App = () => {
   const [selectedSemester, setSelectedSemester] = useState(
     () => localStorage.getItem(STORAGE_KEYS.SEMESTER) || '',
   );
-  const [selectedCycle, setSelectedCycle] = useState(
-    () => localStorage.getItem(STORAGE_KEYS.CYCLE) || '',
-  );
-  const [selectedBranch, setSelectedBranch] = useState(
-    () => localStorage.getItem(STORAGE_KEYS.BRANCH) || '',
-  );
+  const [selectedCycle, setSelectedCycle] = useState(() => {
+    const sem = Number(localStorage.getItem(STORAGE_KEYS.SEMESTER) || 0);
+    return sem > 0 && sem <= 2
+      ? localStorage.getItem(STORAGE_KEYS.CYCLE) || ''
+      : '';
+  });
+  const [selectedBranch, setSelectedBranch] = useState(() => {
+    const sem = Number(localStorage.getItem(STORAGE_KEYS.SEMESTER) || 0);
+    return sem > 2 ? localStorage.getItem(STORAGE_KEYS.BRANCH) || '' : '';
+  });
   const [currentCgpa, setCurrentCgpa] = useState(
     () => localStorage.getItem(STORAGE_KEYS.CURRENT_CGPA) || '',
   );
   const [targetCgpa, setTargetCgpa] = useState(
     () => localStorage.getItem(STORAGE_KEYS.TARGET_CGPA) || '',
   );
-  const [calcData, setCalcData] = useState({
-    sgpa: null,
-    results: [],
-    totalCredits: 20,
-    hasAnyMarks: false,
-    subtitle: '',
-  });
   const [showSupport, setShowSupport] = useState(false);
   const [copied, setCopied] = useState(false);
   const { theme, toggleTheme } = useTheme();
 
-  const handleCopyUPI = async () => {
-    try {
-      await navigator.clipboard.writeText('ruthlesscalm.dev@okicici');
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.error('Failed to copy', err);
-    }
-  };
+  const semNum = selectedSemester ? Number(selectedSemester) : null;
+  const isFirstYear = semNum !== null && semNum <= 2;
+  const isHigherSem = semNum !== null && semNum > 2;
 
-  // Close support modal on Escape
+  const storagePrefix = getStoragePrefix(
+    selectedSemester,
+    selectedCycle,
+    selectedBranch,
+  );
+  const marksKey = storagePrefix ? `${STORAGE_KEYS.MARKS}-${storagePrefix}` : '';
+  const targetsKey = storagePrefix
+    ? `${STORAGE_KEYS.TARGET_GRADES}-${storagePrefix}`
+    : '';
+
+  const [marks, setMarks] = useState(() =>
+    marksKey ? loadJSON(marksKey) : {},
+  );
+  const [targetGrades, setTargetGrades] = useState(() =>
+    targetsKey ? loadJSON(targetsKey) : {},
+  );
+
+  // Refs & debounced persistence so typing and slider drags never stall on storage I/O
+  const marksSaveTimer = useRef(null);
+  const targetsSaveTimer = useRef(null);
+  const cgpaSaveTimer = useRef(null);
+  const latestTermRef = useRef({
+    marksKey,
+    targetsKey,
+    marks,
+    targetGrades,
+  });
+
   useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && showSupport) {
-        setShowSupport(false);
+    latestTermRef.current = { marksKey, targetsKey, marks, targetGrades };
+  }, [marksKey, targetsKey, marks, targetGrades]);
+
+  const flushTermStorage = useCallback(() => {
+    if (marksSaveTimer.current) {
+      clearTimeout(marksSaveTimer.current);
+      marksSaveTimer.current = null;
+    }
+    if (targetsSaveTimer.current) {
+      clearTimeout(targetsSaveTimer.current);
+      targetsSaveTimer.current = null;
+    }
+    const {
+      marksKey: mk,
+      targetsKey: tk,
+      marks: m,
+      targetGrades: tg,
+    } = latestTermRef.current;
+    if (mk) localStorage.setItem(mk, JSON.stringify(m));
+    if (tk) localStorage.setItem(tk, JSON.stringify(tg));
+  }, []);
+
+  useEffect(() => {
+    if (!marksKey) return;
+    marksSaveTimer.current = setTimeout(() => {
+      localStorage.setItem(marksKey, JSON.stringify(marks));
+      marksSaveTimer.current = null;
+    }, 250);
+    return () => {
+      if (marksSaveTimer.current) {
+        clearTimeout(marksSaveTimer.current);
+        marksSaveTimer.current = null;
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showSupport]);
+  }, [marks, marksKey]);
 
-  // Restrict CGPA input: only valid decimal numbers, strictly clamped between 0 and 10
-  const handleCgpaInput = (setter) => (e) => {
-    const raw = e.target.value;
-    if (raw === '') {
-      setter('');
-      return;
-    }
-    // Only allow digits and at most one decimal point
-    if (!/^\d*\.?\d*$/.test(raw)) {
-      return;
-    }
-    const num = parseFloat(raw);
-    if (!isNaN(num) && num > 10) {
-      setter('10');
-      return;
-    }
-    setter(raw);
-  };
+  useEffect(() => {
+    if (!targetsKey) return;
+    targetsSaveTimer.current = setTimeout(() => {
+      localStorage.setItem(targetsKey, JSON.stringify(targetGrades));
+      targetsSaveTimer.current = null;
+    }, 250);
+    return () => {
+      if (targetsSaveTimer.current) {
+        clearTimeout(targetsSaveTimer.current);
+        targetsSaveTimer.current = null;
+      }
+    };
+  }, [targetGrades, targetsKey]);
 
-  // Slider handler that snaps smoothly to whole numbers while retaining free movement
-  const handleSliderSnapChange = (e) => {
-    const raw = parseFloat(e.target.value);
-    if (isNaN(raw)) return;
-    const snap = SNAP_POINTS.find((pt) => Math.abs(raw - pt) <= SNAP_THRESHOLD);
-    const val = snap !== undefined ? snap : raw;
-    setTargetCgpa(val.toFixed(2));
-  };
+  useEffect(() => {
+    const onPageHide = () => flushTermStorage();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushTermStorage();
+    };
+    window.addEventListener('pagehide', onPageHide);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      flushTermStorage();
+    };
+  }, [flushTermStorage]);
 
-  // Persist selections to localStorage
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.SEMESTER, selectedSemester);
   }, [selectedSemester]);
@@ -153,27 +694,128 @@ const App = () => {
   }, [selectedBranch]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.CURRENT_CGPA, currentCgpa);
-  }, [currentCgpa]);
+    cgpaSaveTimer.current = setTimeout(() => {
+      localStorage.setItem(STORAGE_KEYS.CURRENT_CGPA, currentCgpa);
+      localStorage.setItem(STORAGE_KEYS.TARGET_CGPA, targetCgpa);
+    }, 150);
+    return () => {
+      if (cgpaSaveTimer.current) clearTimeout(cgpaSaveTimer.current);
+    };
+  }, [currentCgpa, targetCgpa]);
+
+  const handleCopyUPI = async () => {
+    try {
+      await navigator.clipboard.writeText('ruthlesscalm.dev@okicici');
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error('Failed to copy', err);
+    }
+  };
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.TARGET_CGPA, targetCgpa);
-  }, [targetCgpa]);
+    if (!showSupport) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setShowSupport(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showSupport]);
 
-  // Reset everything (preserves theme preference)
+  const handleCgpaInput = useCallback(
+    (setter) => (e) => {
+      const raw = e.target.value;
+      if (raw === '') {
+        setter('');
+        return;
+      }
+      if (!/^\d*\.?\d*$/.test(raw)) return;
+      const num = parseFloat(raw);
+      if (!isNaN(num) && num > 10) {
+        setter('10');
+        return;
+      }
+      setter(raw);
+    },
+    [],
+  );
+
+  const handleCurrentCgpaChange = useMemo(
+    () => handleCgpaInput(setCurrentCgpa),
+    [handleCgpaInput],
+  );
+  const handleTargetCgpaChange = useMemo(
+    () => handleCgpaInput(setTargetCgpa),
+    [handleCgpaInput],
+  );
+
+  const handleSliderSnapChange = useCallback((e) => {
+    const raw = parseFloat(e.target.value);
+    if (isNaN(raw)) return;
+    const snap = SNAP_POINTS.find((pt) => Math.abs(raw - pt) <= SNAP_THRESHOLD);
+    const val = snap !== undefined ? snap : raw;
+    setTargetCgpa(val.toFixed(2));
+  }, []);
+
+  const loadTermForSelection = useCallback(
+    (nextSem, nextCycle, nextBranch) => {
+      flushTermStorage();
+      const nextPrefix = getStoragePrefix(nextSem, nextCycle, nextBranch);
+      setMarks(nextPrefix ? loadJSON(`${STORAGE_KEYS.MARKS}-${nextPrefix}`) : {});
+      setTargetGrades(
+        nextPrefix
+          ? loadJSON(`${STORAGE_KEYS.TARGET_GRADES}-${nextPrefix}`)
+          : {},
+      );
+    },
+    [flushTermStorage],
+  );
+
+  const handleSemesterChange = useCallback(
+    (value) => {
+      loadTermForSelection(value, '', '');
+      setSelectedSemester(value);
+      setSelectedCycle('');
+      setSelectedBranch('');
+      if (value === '1') {
+        setCurrentCgpa('');
+      }
+    },
+    [loadTermForSelection],
+  );
+
+  const handleCycleChange = useCallback(
+    (value) => {
+      loadTermForSelection(selectedSemester, value, '');
+      setSelectedCycle(value);
+    },
+    [loadTermForSelection, selectedSemester],
+  );
+
+  const handleBranchChange = useCallback(
+    (value) => {
+      loadTermForSelection(selectedSemester, '', value);
+      setSelectedBranch(value);
+    },
+    [loadTermForSelection, selectedSemester],
+  );
+
   const handleReset = useCallback(() => {
+    if (marksSaveTimer.current) {
+      clearTimeout(marksSaveTimer.current);
+      marksSaveTimer.current = null;
+    }
+    if (targetsSaveTimer.current) {
+      clearTimeout(targetsSaveTimer.current);
+      targetsSaveTimer.current = null;
+    }
     setSelectedSemester('');
     setSelectedCycle('');
     setSelectedBranch('');
     setCurrentCgpa('');
     setTargetCgpa('');
-    setCalcData({
-      sgpa: null,
-      results: [],
-      totalCredits: 20,
-      hasAnyMarks: false,
-      subtitle: '',
-    });
+    setMarks({});
+    setTargetGrades({});
     const keysToRemove = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
@@ -184,101 +826,35 @@ const App = () => {
     keysToRemove.forEach((key) => localStorage.removeItem(key));
   }, []);
 
-  const semNum = selectedSemester ? Number(selectedSemester) : null;
-  const isFirstYear = semNum !== null && semNum <= 2;
-  const isHigherSem = semNum !== null && semNum > 2;
-
-  // ── Shared marks state (owned here so subject cards + sidebar both edit it) ──
-  const storagePrefix =
-    selectedSemester && (isFirstYear ? selectedCycle : selectedBranch)
-      ? `${isFirstYear ? selectedCycle : selectedBranch}-${selectedSemester}`
-      : '';
-  const marksKey = storagePrefix
-    ? `${STORAGE_KEYS.MARKS}-${storagePrefix}`
-    : '';
-
-  const [marks, setMarks] = useState(() =>
-    marksKey ? loadJSON(marksKey) : {},
-  );
-
-  // Re-load marks when the active term/stream changes
-  useEffect(() => {
-    if (marksKey) setMarks(loadJSON(marksKey));
-  }, [marksKey]);
-
-  // Persist marks to localStorage
-  useEffect(() => {
-    if (marksKey) localStorage.setItem(marksKey, JSON.stringify(marks));
-  }, [marks, marksKey]);
-
   const handleInputChange = useCallback((value, field, alias, max) => {
-    const numValue = parseFloat(value);
+    const isMetaField = field === 'method' || field === 'mseScale';
+    const trimmed = value.trim();
+    const numValue = Number(trimmed);
     const isInvalid =
-      value !== '' && (numValue > max || numValue < 0 || isNaN(numValue));
+      !isMetaField &&
+      value !== '' &&
+      (trimmed === '' || isNaN(numValue) || numValue > max || numValue < 0);
 
     setMarks((prev) => {
       const currentSubject = prev[alias] || {};
-      const updatedSubject = {
-        ...currentSubject,
-        [field]: { value, isInvalid },
-      };
-
-      // If one of the CAT fields changed, automatically update the CIA total
-      if (field === 'cat1' || field === 'cat2' || field === 'cat3') {
-        const c1 = field === 'cat1' ? value : currentSubject.cat1?.value || '';
-        const c2 = field === 'cat2' ? value : currentSubject.cat2?.value || '';
-        const c3 = field === 'cat3' ? value : currentSubject.cat3?.value || '';
-
-        const sum =
-          (parseFloat(c1) || 0) + (parseFloat(c2) || 0) + (parseFloat(c3) || 0);
-        const hasAnyCat = c1 !== '' || c2 !== '' || c3 !== '';
-        const catInvalid =
-          (c1 !== '' &&
-            (parseFloat(c1) > 10 || parseFloat(c1) < 0 || isNaN(parseFloat(c1)))) ||
-          (c2 !== '' &&
-            (parseFloat(c2) > 10 || parseFloat(c2) < 0 || isNaN(parseFloat(c2)))) ||
-          (c3 !== '' &&
-            (parseFloat(c3) > 10 || parseFloat(c3) < 0 || isNaN(parseFloat(c3)))) ||
-          sum > 30;
-
-        updatedSubject.cia = {
-          value: hasAnyCat ? String(Math.round(sum * 100) / 100) : '',
-          isInvalid: catInvalid,
-        };
-      }
-
       return {
         ...prev,
-        [alias]: updatedSubject,
+        [alias]: {
+          ...currentSubject,
+          [field]: { value, isInvalid },
+        },
       };
     });
   }, []);
 
-  // Guard against inconsistent localStorage combinations
-  useEffect(() => {
-    if (isFirstYear && selectedBranch) {
-      setSelectedBranch('');
-    } else if (isHigherSem && selectedCycle) {
-      setSelectedCycle('');
-    }
-  }, [isFirstYear, isHigherSem, selectedBranch, selectedCycle]);
+  const handleTargetGradeChange = useCallback((alias, grade) => {
+    setTargetGrades((prev) => ({
+      ...prev,
+      [alias]: grade,
+    }));
+  }, []);
 
-  const handleSemesterChange = (value) => {
-    setSelectedSemester(value);
-    setSelectedCycle('');
-    setSelectedBranch('');
-    setCalcData({
-      sgpa: null,
-      results: [],
-      totalCredits: 20,
-      hasAnyMarks: false,
-      subtitle: '',
-    });
-    // For 1st sem, reset current CGPA as there are no past semesters
-    if (value === '1') {
-      setCurrentCgpa('');
-    }
-  };
+  const handleOpenSupport = useCallback(() => setShowSupport(true), []);
 
   // Calculate required SGPA based on current CGPA and target CGPA
   const reqSGPAInfo = useMemo(() => {
@@ -298,15 +874,12 @@ const App = () => {
     const current = parseFloat(currentCgpa);
     if (isNaN(current) || current < 0 || current > 10) return null;
 
-    // Formula: Target = ((semNum - 1) * Current + ReqSGPA) / semNum
-    // ReqSGPA = semNum * Target - (semNum - 1) * Current
     const required = semNum * target - (semNum - 1) * current;
     const maxPossible = ((semNum - 1) * current + 10) / semNum;
-
-    let explanation = '';
     const roundedReq = Math.round(required * 100) / 100;
     const roundedMax = Math.round(maxPossible * 100) / 100;
 
+    let explanation;
     if (required > 10) {
       explanation = `Reaching a ${target.toFixed(2)} CGPA requires an SGPA of ${roundedReq.toFixed(2)} (exceeds the 10.00 scale). With a perfect 10.00 SGPA, your maximum possible CGPA this semester is ${roundedMax.toFixed(2)}.`;
     } else if (required <= 0) {
@@ -326,503 +899,116 @@ const App = () => {
   }, [semNum, targetCgpa, currentCgpa]);
 
   const hasSelectedStream =
-    (isFirstYear && (selectedCycle === 'physics' || selectedCycle === 'chemistry')) ||
+    (isFirstYear &&
+      (selectedCycle === 'physics' || selectedCycle === 'chemistry')) ||
     (isHigherSem && Boolean(selectedBranch));
+
+  const activeSubjects = useMemo(() => {
+    if (isFirstYear) {
+      return getFirstYearSubjects(selectedCycle, selectedSemester);
+    }
+    if (isHigherSem && selectedBranch) {
+      return getSubjects(selectedSemester, selectedBranch);
+    }
+    return null;
+  }, [isFirstYear, isHigherSem, selectedCycle, selectedBranch, selectedSemester]);
+
+  const calcData = useMemo(() => {
+    return computeTermSummary({
+      subjects: activeSubjects,
+      marks,
+      targetGrades,
+      isExamSubject: isFirstYear
+        ? (subject) => subject.credits >= 3
+        : (subject) => Boolean(subject.sse),
+      getSplitOverrides: isFirstYear ? getFirstYearSplitOverrides : undefined,
+    });
+  }, [activeSubjects, marks, targetGrades, isFirstYear]);
+
+  const showReset = Boolean(
+    selectedSemester ||
+      selectedCycle ||
+      selectedBranch ||
+      currentCgpa ||
+      targetCgpa,
+  );
 
   return (
     <div className="relative min-h-[100dvh] bg-background text-foreground">
-      <main className="mx-auto flex min-h-[100dvh] w-full max-w-7xl flex-col gap-6 px-4 py-5 sm:gap-8 sm:px-6 sm:py-8 lg:px-8">
-        {/* ── Semantic Header ── */}
-        <header className="flex w-full items-center justify-between border-b border-border pb-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-muted/60 text-primary">
-              <GraduationCap className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-                  EaseGPA
-                </span>
-                <span className="rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                  DSU
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Engineering SGPA Calculator &amp; Exam Goal Planner
-              </p>
-            </div>
-          </div>
+      <main className="mx-auto flex min-h-[100dvh] w-full max-w-[1560px] flex-col gap-6 px-4 py-5 sm:gap-8 sm:px-6 sm:py-8 lg:px-8">
+        <AppHeader
+          showReset={showReset}
+          onReset={handleReset}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+        />
 
-          <div className="flex items-center gap-2">
-            {/* Reset button */}
-            {(selectedSemester || selectedCycle || selectedBranch || currentCgpa || targetCgpa) && (
-              <button
-                id="reset-all"
-                type="button"
-                onClick={handleReset}
-                aria-label="Reset all inputs"
-                className="flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Reset</span>
-              </button>
-            )}
+        {/* ── Main Workspace Grid ── */}
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_390px] xl:grid-cols-[minmax(0,1fr)_440px] 2xl:grid-cols-[minmax(0,1fr)_470px]">
+          {/* Left Column: Setup & Subject Marks Strategy Form */}
+          <div className="flex min-w-0 flex-col gap-6">
+            <Card className="@container/panel flex w-full flex-col gap-6 overflow-visible rounded-xl border border-border bg-card p-5 ring-0 shadow-xs sm:p-7 dark:shadow-none">
+              <AcademicSetupPanel
+                selectedSemester={selectedSemester}
+                selectedCycle={selectedCycle}
+                selectedBranch={selectedBranch}
+                currentCgpa={currentCgpa}
+                targetCgpa={targetCgpa}
+                semNum={semNum}
+                isFirstYear={isFirstYear}
+                isHigherSem={isHigherSem}
+                hasSelectedStream={hasSelectedStream}
+                reqSGPAInfo={reqSGPAInfo}
+                onSemesterChange={handleSemesterChange}
+                onCycleChange={handleCycleChange}
+                onBranchChange={handleBranchChange}
+                onCurrentCgpaChange={handleCurrentCgpaChange}
+                onTargetCgpaChange={handleTargetCgpaChange}
+                onSliderSnapChange={handleSliderSnapChange}
+                onSetTargetCgpa={setTargetCgpa}
+              />
 
-            {/* Theme toggle */}
-            <button
-              id="theme-toggle"
-              type="button"
-              onClick={toggleTheme}
-              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              {theme === 'dark' ? (
-                <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
-              ) : (
-                <Moon className="h-4 w-4 text-slate-700" aria-hidden="true" />
-              )}
-            </button>
-          </div>
-        </header>
-
-        {/* ── Main Workspace Grid (Responsive 2-column on desktop, single unified structure) ── */}
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          {/* Left Column (8 cols): Setup & Subject Marks Strategy Form */}
-          <div className="flex flex-col gap-6 lg:col-span-8">
-            {/* ── Section 1: Academic & Target Setup ── */}
-            <Card className="flex w-full flex-col gap-5 rounded-xl border border-border bg-card p-5 sm:p-6 shadow-xs">
-              <div className="border-b border-border pb-3">
-                <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-                  Step 1 • Configuration
-                </span>
-                <h2 className="text-base font-bold text-foreground sm:text-lg">
-                  Academic Term &amp; Target CGPA
-                </h2>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Select your current term, stream, and target cumulative score to calculate the required semester SGPA.
-                </p>
-              </div>
-
-              {/* 4 Form Controls */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {/* 1. Semester */}
-                <div className="flex flex-col gap-1.5 text-left">
-                  <label
-                    htmlFor="semester-select"
-                    className="text-xs font-semibold text-foreground"
-                  >
-                    1. Semester
-                  </label>
-                  <Select
-                    value={selectedSemester}
-                    onValueChange={handleSemesterChange}
-                  >
-                    <SelectTrigger
-                      className="h-9 w-full rounded-lg bg-background text-xs transition-colors"
-                      id="semester-select"
-                    >
-                      <SelectValue placeholder="Select semester" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectLabel className="sr-only">Semesters</SelectLabel>
-                        {semesters.map((v) => (
-                          <SelectItem value={v.slice(0, 1)} key={v.slice(0, 1)}>
-                            {v}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                  <span className="text-[11px] text-muted-foreground">
-                    Current study term
-                  </span>
-                </div>
-
-                {/* 2. Cycle or Branch */}
-                <div className="flex flex-col gap-1.5 text-left">
-                  <label
-                    htmlFor={
-                      isFirstYear
-                        ? 'cycle-select'
-                        : isHigherSem
-                          ? 'branch-select'
-                          : 'cycle-branch-disabled'
-                    }
-                    className="text-xs font-semibold text-foreground"
-                  >
-                    {isFirstYear ? '2. Cycle' : isHigherSem ? '2. Branch' : '2. Stream'}
-                  </label>
-
-                  {!selectedSemester ? (
-                    <Select disabled>
-                      <SelectTrigger
-                        className="h-9 w-full cursor-not-allowed rounded-lg bg-muted/40 text-xs opacity-60"
-                        id="cycle-branch-disabled"
-                      >
-                        <SelectValue placeholder="Select semester first" />
-                      </SelectTrigger>
-                    </Select>
-                  ) : isFirstYear ? (
-                    <Select
-                      value={selectedCycle}
-                      onValueChange={(value) => setSelectedCycle(value)}
-                    >
-                      <SelectTrigger
-                        className="h-9 w-full rounded-lg bg-background text-xs transition-colors"
-                        id="cycle-select"
-                      >
-                        <SelectValue placeholder="Select cycle" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectLabel className="sr-only">Cycles</SelectLabel>
-                          <SelectItem value="physics">Physics Cycle</SelectItem>
-                          <SelectItem value="chemistry">Chemistry Cycle</SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <Select
-                      value={selectedBranch}
-                      onValueChange={(value) => setSelectedBranch(value)}
-                    >
-                      <SelectTrigger
-                        className="h-9 w-full rounded-lg bg-background text-xs transition-colors"
-                        id="branch-select"
-                      >
-                        <SelectValue placeholder="Select branch" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectLabel className="sr-only">Branches</SelectLabel>
-                          {branches.map((b) => (
-                            <SelectItem value={b.value} key={b.value}>
-                              {b.label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                  <span className="text-[11px] text-muted-foreground">
-                    {isFirstYear
-                      ? 'Physics or Chemistry'
-                      : isHigherSem
-                        ? 'Engineering discipline'
-                        : 'Requires semester selection'}
-                  </span>
-                </div>
-
-                {/* 3. Prior CGPA */}
-                <div className="flex flex-col gap-1.5 text-left">
-                  <label
-                    htmlFor="current-cgpa"
-                    className="text-xs font-semibold text-foreground"
-                  >
-                    {semNum === 2 ? '3. 1st Sem CGPA' : '3. Current CGPA'}
-                  </label>
-
-                  {semNum === 1 ? (
-                    <div className="flex h-9 w-full items-center rounded-lg border border-dashed border-border bg-muted/30 px-3 text-xs text-muted-foreground">
-                      Starting semester (N/A)
-                    </div>
-                  ) : (
-                    <input
-                      id="current-cgpa"
-                      type="text"
-                      inputMode="decimal"
-                      placeholder={semNum === 2 ? 'e.g. 8.20' : 'e.g. 8.15'}
-                      disabled={!selectedSemester}
-                      value={currentCgpa}
-                      onChange={handleCgpaInput(setCurrentCgpa)}
-                      className="h-9 w-full rounded-lg border border-input bg-background px-3 text-xs font-medium text-foreground transition-colors focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
-                    />
-                  )}
-                  <span className="text-[11px] text-muted-foreground">
-                    {semNum === 2
-                      ? 'Score from 1st semester'
-                      : isHigherSem
-                        ? `Cumulative score before sem ${semNum}`
-                        : semNum === 1
-                          ? 'First semester baseline'
-                          : 'Select semester first'}
-                  </span>
-                </div>
-
-                {/* 4. Target CGPA */}
-                <div className="flex flex-col gap-1.5 text-left">
-                  <label
-                    htmlFor="target-cgpa"
-                    className="text-xs font-semibold text-foreground"
-                  >
-                    4. Target CGPA
-                  </label>
-
-                  <input
-                    id="target-cgpa"
-                    type="text"
-                    inputMode="decimal"
-                    placeholder="e.g. 8.50"
-                    disabled={!selectedSemester}
-                    value={targetCgpa}
-                    onChange={handleCgpaInput(setTargetCgpa)}
-                    className="h-9 w-full rounded-lg border border-input bg-background px-3 text-xs font-medium text-foreground transition-colors focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
-                  />
-                  <span className="text-[11px] text-muted-foreground">
-                    {selectedSemester
-                      ? `Target CGPA after sem ${selectedSemester}`
-                      : 'Select semester first'}
-                  </span>
-                </div>
-              </div>
-
-              {/* ── Target CGPA Slider ── */}
-              {selectedSemester && (
-                <div className="rounded-lg border border-border bg-muted/30 p-3.5 sm:p-4">
-                  <div className="mb-2.5 flex items-center justify-between border-b border-border/60 pb-2 text-xs font-semibold">
-                    <span className="flex items-center gap-1.5 text-foreground">
-                      <Sliders className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                      Adjust Target CGPA
-                    </span>
-                    <span className="rounded border border-border bg-background px-2 py-0.5 text-xs font-bold text-foreground">
-                      {targetCgpa && !isNaN(parseFloat(targetCgpa))
-                        ? `${parseFloat(targetCgpa).toFixed(2)} CGPA`
-                        : 'Slide or type'}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-col gap-2">
-                    <input
-                      type="range"
-                      min="5.0"
-                      max="10.0"
-                      step="0.01"
-                      aria-label="Target CGPA Slider"
-                      list="target-slider-ticks"
-                      value={
-                        targetCgpa && !isNaN(parseFloat(targetCgpa))
-                          ? Math.max(5.0, Math.min(10.0, parseFloat(targetCgpa)))
-                          : 7.5
-                      }
-                      onChange={handleSliderSnapChange}
-                      className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-muted accent-primary transition-opacity"
-                    />
-                    <datalist id="target-slider-ticks">
-                      {SNAP_POINTS.map((pt) => (
-                        <option key={pt} value={pt.toFixed(1)} label={pt.toFixed(1)} />
-                      ))}
-                    </datalist>
-                    <div className="flex justify-between px-0.5 text-[10px] text-muted-foreground">
-                      {SNAP_POINTS.map((pt) => {
-                        const tick = pt.toFixed(1);
-                        const isSelected =
-                          targetCgpa &&
-                          !isNaN(parseFloat(targetCgpa)) &&
-                          Math.abs(parseFloat(targetCgpa) - pt) < 0.01;
-                        return (
-                          <button
-                            key={tick}
-                            type="button"
-                            onClick={() => setTargetCgpa(pt.toFixed(2))}
-                            className={`cursor-pointer transition-colors hover:text-foreground ${isSelected ? 'font-bold text-primary underline' : ''
-                              }`}
-                          >
-                            {tick}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ── Required SGPA Roadmap Banner ── */}
-              {reqSGPAInfo && (() => {
-                const isUnachievable =
-                  !reqSGPAInfo.achievable || reqSGPAInfo.requiredSGPA > 10;
-                return (
-                  <div
-                    role="status"
-                    className={`flex flex-col justify-between gap-3 rounded-lg border p-4 transition-colors md:flex-row md:items-center ${isUnachievable
-                        ? 'border-destructive/40 bg-destructive/10 text-foreground'
-                        : 'border-primary/30 bg-primary/5 text-foreground'
-                      }`}
-                  >
-                    <div className="flex items-start gap-3 text-left">
-                      <div
-                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${isUnachievable
-                            ? 'bg-destructive/20 text-destructive'
-                            : 'bg-primary/20 text-primary'
-                          }`}
-                      >
-                        {isUnachievable ? (
-                          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-                        ) : (
-                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                        )}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold tracking-wider uppercase">
-                            Required Semester SGPA
-                          </span>
-                          <span
-                            className={`rounded px-1.5 py-0.2 text-[10px] font-bold ${isUnachievable
-                                ? 'bg-destructive text-white'
-                                : 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300'
-                              }`}
-                          >
-                            {isUnachievable ? 'Exceeds 10.0' : 'Achievable'}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {reqSGPAInfo.explanation}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-3 rounded-lg border border-border bg-card px-3.5 py-2">
-                      <div className="text-left">
-                        <div className="text-[10px] font-semibold text-muted-foreground uppercase">
-                          Target SGPA
-                        </div>
-                        <div
-                          className={`text-xl font-bold tracking-tight ${isUnachievable ? 'text-destructive' : 'text-primary'
-                            }`}
-                        >
-                          {reqSGPAInfo.requiredSGPA > 0
-                            ? reqSGPAInfo.requiredSGPA.toFixed(2)
-                            : 'Clear All'}
-                        </div>
-                      </div>
-                      {reqSGPAInfo.maxPossibleCGPA != null && isUnachievable && (
-                        <div className="border-l border-border pl-3 text-left">
-                          <div className="text-[10px] font-semibold text-muted-foreground uppercase">
-                            Max CGPA
-                          </div>
-                          <div className="text-sm font-bold text-foreground">
-                            {reqSGPAInfo.maxPossibleCGPA.toFixed(2)}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* Guided Setup Message if stream not chosen */}
-              {!hasSelectedStream && (
-                <div className="flex items-center gap-3 rounded-lg border border-dashed border-border bg-muted/20 p-4 text-xs text-muted-foreground">
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-muted text-foreground">
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <span className="font-semibold text-foreground">
-                      {!selectedSemester
-                        ? 'Select your semester above to begin.'
-                        : isFirstYear && !selectedCycle
-                          ? 'Select your cycle (Physics or Chemistry) to load the subject curriculum.'
-                          : isHigherSem && !selectedBranch
-                            ? 'Select your engineering branch to load the subject curriculum.'
-                            : 'Complete configuration above to view course strategy.'}
-                    </span>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      Course internal weights (MSE/CIA/CAT) and exam targets will load automatically.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* ── FirstYear Subject Form ── */}
               {isFirstYear &&
-                (selectedCycle === 'physics' || selectedCycle === 'chemistry') && (
+                (selectedCycle === 'physics' ||
+                  selectedCycle === 'chemistry') && (
                   <FirstYear
                     selectedCycle={selectedCycle}
                     selectedSemester={selectedSemester}
-                    targetSGPA={reqSGPAInfo?.requiredSGPA}
+                    subjects={activeSubjects}
+                    results={calcData.results}
+                    hasAnyMarks={calcData.hasAnyMarks}
                     marks={marks}
                     handleInputChange={handleInputChange}
-                    onSummaryChange={setCalcData}
+                    onTargetChange={handleTargetGradeChange}
                   />
                 )}
 
-              {/* ── SecondYear / Higher Sem Subject Form ── */}
               {isHigherSem && selectedBranch && (
                 <SecondYear
                   selectedBranch={selectedBranch}
                   selectedSemester={selectedSemester}
-                  targetSGPA={reqSGPAInfo?.requiredSGPA}
+                  subjects={activeSubjects}
+                  results={calcData.results}
+                  hasAnyMarks={calcData.hasAnyMarks}
                   marks={marks}
                   handleInputChange={handleInputChange}
-                  onSummaryChange={setCalcData}
+                  onTargetChange={handleTargetGradeChange}
                 />
               )}
             </Card>
           </div>
 
-          {/* Right Column (4 cols): Sticky Live SGPA Prediction Panel */}
-          <div className="lg:sticky lg:top-6 lg:col-span-4">
+          {/* Right Column: Sticky Live SGPA Prediction Panel */}
+          <div className="min-w-0 lg:sticky lg:top-6">
             <PredictionSidebar
               sgpa={calcData.sgpa}
               results={calcData.results}
-              totalCredits={calcData.totalCredits}
               targetSGPA={reqSGPAInfo?.requiredSGPA}
-              subtitle={calcData.subtitle}
             />
           </div>
         </div>
 
-        {/* ── Semantic Footer ── */}
-        <footer className="mt-auto flex flex-wrap items-center justify-center gap-6 border-t border-border pt-6 pb-4 text-xs text-muted-foreground">
-          <a
-            id="github-link"
-            href="https://github.com/ruthlesscalm"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="GitHub profile of ruthlesscalm"
-            className="flex items-center gap-1.5 transition-colors hover:text-foreground"
-          >
-            <svg
-              className="h-4 w-4 fill-current"
-              viewBox="0 0 24 24"
-              xmlns="http://www.w3.org/2000/svg"
-              aria-hidden="true"
-            >
-              <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
-            </svg>
-            <span>Pavan Gowda S R</span>
-          </a>
-
-          <a
-            id="github-link-towards-that"
-            href="https://github.com/towards-that"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="GitHub profile of towards-that"
-            className="flex items-center gap-1.5 transition-colors hover:text-foreground"
-          >
-            <svg
-              className="h-4 w-4 fill-current"
-              viewBox="0 0 24 24"
-              xmlns="http://www.w3.org/2000/svg"
-              aria-hidden="true"
-            >
-              <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
-            </svg>
-            <span>Shreyas K N</span>
-          </a>
-
-          <button
-            type="button"
-            onClick={() => setShowSupport(true)}
-            aria-label="Support the project creator"
-            className="flex cursor-pointer items-center gap-1.5 transition-colors hover:text-foreground"
-          >
-            <Coffee className="h-4 w-4" aria-hidden="true" />
-            <span>Support Project</span>
-          </button>
-        </footer>
+        <AppFooter onOpenSupport={handleOpenSupport} />
       </main>
 
       {/* ── Accessible Support Dialog ── */}
@@ -831,31 +1017,34 @@ const App = () => {
           role="dialog"
           aria-modal="true"
           aria-labelledby="support-dialog-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
           onClick={() => setShowSupport(false)}
         >
           <div
-            className="relative flex w-full max-w-sm flex-col items-center gap-4 rounded-xl border border-border bg-card p-6 shadow-lg"
+            className="relative flex w-full max-w-md flex-col items-center gap-4 rounded-xl border border-border bg-card p-6 shadow-lg"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setShowSupport(false)}
-              className="absolute top-4 right-4 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary"
+              className="absolute top-4 right-4 rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary"
               aria-label="Close dialog"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4.5 w-4.5" />
             </button>
 
-            <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-muted text-primary">
-              <Coffee className="h-5 w-5" aria-hidden="true" />
+            <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-border bg-muted text-primary">
+              <Coffee className="h-6 w-6" aria-hidden="true" />
             </div>
 
             <div className="text-center">
-              <h2 id="support-dialog-title" className="text-base font-bold text-foreground">
+              <h2
+                id="support-dialog-title"
+                className="text-lg font-bold text-foreground"
+              >
                 Support EaseGPA
               </h2>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-1 text-sm text-muted-foreground">
                 EaseGPA is an independent student utility built for DSU engineers. If it helped you save time during exams, contributions are appreciated!
               </p>
             </div>
@@ -872,25 +1061,31 @@ const App = () => {
                   className="h-[180px] w-[180px]"
                 />
               </div>
-              <p className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+              <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                 Scan with any UPI App
               </p>
             </div>
 
-            <div className="flex w-full items-center justify-between rounded-lg border border-border bg-background p-2.5">
-              <div className="flex flex-col min-w-0 pr-2">
-                <span className="text-[10px] font-medium text-muted-foreground">UPI ID</span>
-                <span className="truncate text-xs font-semibold text-foreground">
+            <div className="flex w-full items-center justify-between rounded-lg border border-border bg-background p-3">
+              <div className="flex min-w-0 flex-col pr-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  UPI ID
+                </span>
+                <span className="truncate text-sm font-semibold text-foreground">
                   ruthlesscalm.dev@okicici
                 </span>
               </div>
               <button
                 type="button"
                 onClick={handleCopyUPI}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-border bg-muted text-foreground transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-primary"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-border bg-muted text-foreground transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-primary"
                 aria-label="Copy UPI ID"
               >
-                {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied ? (
+                  <Check className="h-4 w-4" />
+                ) : (
+                  <Copy className="h-4 w-4" />
+                )}
               </button>
             </div>
           </div>
