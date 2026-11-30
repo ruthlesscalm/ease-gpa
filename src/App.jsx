@@ -41,6 +41,9 @@ import {
 } from 'lucide-react';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
+import DemoMenu from '@/components/DemoMenu';
+import DevPopupIndicator from '@/components/DevPopupIndicator';
+import { DEMO_TERM } from '@/components/demoScenarios';
 
 const semesters = [
   '1st Sem',
@@ -121,9 +124,28 @@ function getStoragePrefix(semester, cycle, branch) {
   return stream ? `${stream}-${semester}` : '';
 }
 
+// Shared by the auto-open timer and the dev indicator so both agree on why
+// the support popup is or isn't scheduled.
+function getPopupBlocker({
+  allResultsComplete,
+  supportNeverAuto,
+  isSupportOpen,
+  showThemePicker,
+  alreadyShownToday,
+}) {
+  if (!allResultsComplete) return 'incomplete';
+  if (supportNeverAuto) return 'opted-out';
+  if (isSupportOpen) return 'open';
+  if (showThemePicker) return 'theme-picker';
+  if (alreadyShownToday) return 'shown-today';
+  return null;
+}
+
 const AppHeader = memo(function AppHeader({
   showReset,
   onReset,
+  showDemo,
+  onApplyDemo,
   themeMeta,
   onOpenThemePicker,
 }) {
@@ -152,6 +174,8 @@ const AppHeader = memo(function AppHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+        {showDemo && <DemoMenu onApply={onApplyDemo} />}
+
         {showReset && (
           <button
             id="reset-all"
@@ -673,6 +697,7 @@ const App = () => {
   const marksSaveTimer = useRef(null);
   const targetsSaveTimer = useRef(null);
   const cgpaSaveTimer = useRef(null);
+  const popupDeadlineRef = useRef(null);
   const latestTermRef = useRef({
     marksKey,
     targetsKey,
@@ -890,6 +915,37 @@ const App = () => {
     keysToRemove.forEach((key) => localStorage.removeItem(key));
   }, []);
 
+  // Dev-only helper: load a full scenario and reset the popup guards so the
+  // auto support dialog can be exercised repeatedly without waiting a day.
+  const applyDemoScenario = useCallback(
+    (scenario) => {
+      // Save any in-progress inputs before moving to a different term key.
+      flushTermStorage();
+
+      setSupportDialog(null);
+      setShowThemePicker(false);
+      setSupportNeverAuto(false);
+      writeStorageFlag(STORAGE_KEYS.SUPPORT_LAST_SHOWN, null);
+      writeStorageFlag(STORAGE_KEYS.SUPPORT_NEVER, null);
+
+      if (scenario.popupBlock === 'opted-out') {
+        writeStorageFlag(STORAGE_KEYS.SUPPORT_NEVER, '1');
+        setSupportNeverAuto(true);
+      } else if (scenario.popupBlock === 'shown-today') {
+        writeStorageFlag(STORAGE_KEYS.SUPPORT_LAST_SHOWN, getTodayDateKey());
+      }
+
+      setSelectedSemester(DEMO_TERM.semester);
+      setSelectedCycle('');
+      setSelectedBranch(DEMO_TERM.branch);
+      setCurrentCgpa(scenario.currentCgpa);
+      setTargetCgpa(scenario.targetCgpa);
+      setMarks(scenario.marks);
+      setTargetGrades(scenario.targets);
+    },
+    [flushTermStorage],
+  );
+
   const handleInputChange = useCallback((value, field, alias, max) => {
     const isMetaField = field === 'method' || field === 'mseScale';
     const trimmed = value.trim();
@@ -1044,19 +1100,21 @@ const App = () => {
 
   // Open Support dialog automatically 10s after all marks and subject target grades are completed, max once/day unless opted out
   useEffect(() => {
-    if (
-      !calcData.allResultsComplete ||
-      supportNeverAuto ||
-      isSupportOpen ||
-      showThemePicker
-    ) {
+    const blocker = getPopupBlocker({
+      allResultsComplete: calcData.allResultsComplete,
+      supportNeverAuto,
+      isSupportOpen,
+      showThemePicker,
+      alreadyShownToday:
+        readStorageFlag(STORAGE_KEYS.SUPPORT_LAST_SHOWN) === getTodayDateKey(),
+    });
+
+    if (blocker) {
+      popupDeadlineRef.current = null;
       return;
     }
 
-    if (readStorageFlag(STORAGE_KEYS.SUPPORT_LAST_SHOWN) === getTodayDateKey()) {
-      return;
-    }
-
+    popupDeadlineRef.current = Date.now() + AUTO_SUPPORT_DELAY_MS;
     const timerId = setTimeout(() => {
       writeStorageFlag(STORAGE_KEYS.SUPPORT_LAST_SHOWN, getTodayDateKey());
       setSupportDialog('auto');
@@ -1085,12 +1143,28 @@ const App = () => {
       targetCgpa,
   );
 
+  const popupBlocker = getPopupBlocker({
+    allResultsComplete: calcData.allResultsComplete,
+    supportNeverAuto,
+    isSupportOpen,
+    showThemePicker,
+    alreadyShownToday:
+      readStorageFlag(STORAGE_KEYS.SUPPORT_LAST_SHOWN) === getTodayDateKey(),
+  });
+  const popupDetail = !calcData.allMarksComplete && !calcData.allTargetsSelected
+    ? 'marks & target grades'
+    : !calcData.allMarksComplete
+      ? 'marks'
+      : 'target grades';
+
   return (
     <div className="relative min-h-[100dvh] bg-background text-foreground">
       <main className="mx-auto flex min-h-[100dvh] w-full max-w-[1560px] flex-col gap-6 px-4 py-5 sm:gap-8 sm:px-6 sm:py-8 lg:px-8">
         <AppHeader
           showReset={showReset}
           onReset={handleReset}
+          showDemo={import.meta.env.DEV}
+          onApplyDemo={applyDemoScenario}
           themeMeta={themeMeta}
           onOpenThemePicker={handleOpenThemePicker}
         />
@@ -1262,6 +1336,16 @@ const App = () => {
         open={showThemePicker}
         onClose={handleCloseThemePicker}
       />
+
+      {import.meta.env.DEV && (
+        <DevPopupIndicator
+          blocker={popupBlocker}
+          deadlineRef={popupDeadlineRef}
+          delayMs={AUTO_SUPPORT_DELAY_MS}
+          detail={popupDetail}
+          isAuto={isAutoSupport}
+        />
+      )}
 
       <Analytics />
       <SpeedInsights />
