@@ -181,15 +181,20 @@ export function getSubjectInputStatus({
   internalDirectData,
 }) {
   if (hasMethodSelector && methodValue === 'C') {
+    const filled = internalDirectData.value !== '';
     return {
-      hasMarksEntered: internalDirectData.value !== '',
+      hasMarksEntered: filled,
+      hasAllMarksEntered: filled,
       hasInvalidMarks: isMarkInvalid(internalDirectData.value, 60),
     };
   }
 
+  const hasMse = subject.mse ? mseData.value !== '' : false;
+  const hasCia = ciaData.value !== '';
+
   return {
-    hasMarksEntered:
-      (subject.mse ? mseData.value !== '' : false) || ciaData.value !== '',
+    hasMarksEntered: hasMse || hasCia,
+    hasAllMarksEntered: (!subject.mse || hasMse) && hasCia,
     hasInvalidMarks:
       (subject.mse && isMarkInvalid(mseData.value, maxMSE)) ||
       isMarkInvalid(ciaData.value, maxCIA),
@@ -289,11 +294,16 @@ export function computeTermSummary({
       sgpa: null,
       totalCredits: 0,
       hasAnyMarks: false,
+      allMarksComplete: false,
+      allTargetsSelected: false,
+      allResultsComplete: false,
     };
   }
 
   let totalCredits = 0;
   let hasAnyMarks = false;
+  let allMarksComplete = true;
+  let allTargetsSelected = true;
   let validCredits = 0;
   let validWeightedSum = 0;
 
@@ -311,18 +321,20 @@ export function computeTermSummary({
     const methodValue =
       hasMethodSelector && methodData.value === 'C' ? 'C' : 'A';
 
-    const { hasMarksEntered, hasInvalidMarks } = getSubjectInputStatus({
-      subject,
-      hasMethodSelector,
-      methodValue,
-      maxMSE,
-      maxCIA,
-      mseData,
-      ciaData,
-      internalDirectData,
-    });
+    const { hasMarksEntered, hasAllMarksEntered, hasInvalidMarks } =
+      getSubjectInputStatus({
+        subject,
+        hasMethodSelector,
+        methodValue,
+        maxMSE,
+        maxCIA,
+        mseData,
+        ciaData,
+        internalDirectData,
+      });
 
     if (hasMarksEntered) hasAnyMarks = true;
+    if (!hasAllMarksEntered || hasInvalidMarks) allMarksComplete = false;
 
     const internal = getEffectiveInternal({
       mseRaw: mseData.value,
@@ -336,6 +348,7 @@ export function computeTermSummary({
     if (isExamSubject(subject)) {
       const achievable = getAchievableGrades(internal);
       const target = targetGrades[subject.alias] || null;
+      if (!target) allTargetsSelected = false;
       let sseInfo = null;
 
       if (target) {
@@ -403,10 +416,15 @@ export function computeTermSummary({
       ? null
       : Math.round((validWeightedSum / validCredits) * 100) / 100;
 
+  const marksReady = allMarksComplete && validCredits > 0;
+
   return {
     results,
     sgpa,
     totalCredits,
     hasAnyMarks,
+    allMarksComplete: marksReady,
+    allTargetsSelected,
+    allResultsComplete: marksReady && allTargetsSelected,
   };
 }

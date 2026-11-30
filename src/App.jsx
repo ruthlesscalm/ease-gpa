@@ -64,7 +64,46 @@ const STORAGE_KEYS = {
   TARGET_CGPA: 'ease-gpa-target-cgpa',
   MARKS: 'ease-gpa-marks',
   TARGET_GRADES: 'ease-gpa-target-grades',
+  SUPPORT_LAST_SHOWN: 'ease-gpa-support-last-shown',
+  SUPPORT_NEVER: 'ease-gpa-support-never',
 };
+
+const PRESERVED_RESET_KEYS = new Set([
+  'ease-gpa-theme',
+  STORAGE_KEYS.SUPPORT_LAST_SHOWN,
+  STORAGE_KEYS.SUPPORT_NEVER,
+]);
+
+const AUTO_SUPPORT_DELAY_MS = 10_000;
+const SUPPORT_QR_SRC = `${import.meta.env.BASE_URL}upi-qr.svg`;
+
+function getTodayDateKey() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function readStorageFlag(key) {
+  try {
+    return localStorage.getItem(key) || '';
+  } catch {
+    return '';
+  }
+}
+
+function writeStorageFlag(key, value) {
+  try {
+    if (value == null) {
+      localStorage.removeItem(key);
+    } else {
+      localStorage.setItem(key, value);
+    }
+  } catch {
+    // Ignore storage errors (e.g. private browsing restrictions)
+  }
+}
 
 function loadJSON(key, fallback = {}) {
   try {
@@ -89,8 +128,8 @@ const AppHeader = memo(function AppHeader({
   onOpenThemePicker,
 }) {
   return (
-    <header className="flex w-full items-center justify-between gap-3 border-b border-border pb-4">
-      <div className="flex min-w-0 items-center gap-3.5">
+    <header className="flex w-full items-center justify-between gap-2.5 border-b border-border pb-4 sm:gap-3">
+      <div className="flex min-w-0 items-center gap-3 sm:gap-3.5">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/60 text-primary sm:h-12 sm:w-12 dark:bg-field">
           <GraduationCap className="h-6 w-6" aria-hidden="true" />
         </div>
@@ -99,24 +138,27 @@ const AppHeader = memo(function AppHeader({
             <span className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               EaseGPA
             </span>
-            <span className="rounded border border-border bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+            <span className="hidden rounded border border-border bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground sm:inline-block">
               DSU
             </span>
           </div>
-          <p className="truncate text-xs text-muted-foreground sm:text-sm">
+          <span className="mt-0.5 inline-block rounded border border-border bg-muted px-1.5 py-0.5 text-[0.6875rem] font-semibold leading-none text-muted-foreground sm:hidden">
+            DSU
+          </span>
+          <p className="hidden truncate text-xs text-muted-foreground sm:block sm:text-sm">
             Engineering SGPA Calculator &amp; Exam Goal Planner
           </p>
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2.5">
+      <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
         {showReset && (
           <button
             id="reset-all"
             type="button"
             onClick={onReset}
             aria-label="Reset all inputs"
-            className="flex h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive focus-visible:ring-2 focus-visible:ring-primary sm:h-11"
+            className="flex h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive focus-visible:ring-2 focus-visible:ring-primary sm:h-11 sm:px-3.5"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             <span>Reset</span>
@@ -379,14 +421,14 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
                   : 7.5
               }
               onChange={onSliderSnapChange}
-              className="h-2.5 w-full cursor-pointer appearance-none rounded-lg bg-muted accent-primary dark:bg-field"
+              className="gpa-slider m-0 block h-2.5 w-full cursor-pointer appearance-none rounded-lg bg-muted dark:bg-field"
             />
             <datalist id="target-slider-ticks">
               {SNAP_POINTS.map((pt) => (
                 <option key={pt} value={pt.toFixed(1)} label={pt.toFixed(1)} />
               ))}
             </datalist>
-            <div className="flex justify-between px-0.5 text-xs text-muted-foreground">
+            <div className="relative h-5 w-full text-xs text-muted-foreground">
               {SNAP_POINTS.map((pt) => {
                 const tick = pt.toFixed(1);
                 const isHalfStep = pt % 1 !== 0;
@@ -394,12 +436,14 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
                   targetCgpa &&
                   !isNaN(parseFloat(targetCgpa)) &&
                   Math.abs(parseFloat(targetCgpa) - pt) < 0.01;
+                const ratio = (pt - 5) / 5;
                 return (
                   <button
                     key={tick}
                     type="button"
                     onClick={() => onSetTargetCgpa(pt.toFixed(2))}
-                    className={`cursor-pointer transition-colors hover:text-foreground ${
+                    style={{ left: `calc(0.5rem + ${ratio} * (100% - 1rem))` }}
+                    className={`absolute top-0 -translate-x-1/2 cursor-pointer whitespace-nowrap tabular-nums transition-colors hover:text-foreground ${
                       isHalfStep ? 'hidden sm:inline-block' : ''
                     } ${isSelected ? 'font-bold text-primary underline' : ''}`}
                   >
@@ -589,9 +633,14 @@ const App = () => {
   const [targetCgpa, setTargetCgpa] = useState(
     () => localStorage.getItem(STORAGE_KEYS.TARGET_CGPA) || '',
   );
-  const [showSupport, setShowSupport] = useState(false);
+  const [supportDialog, setSupportDialog] = useState(null);
+  const [supportNeverAuto, setSupportNeverAuto] = useState(
+    () => readStorageFlag(STORAGE_KEYS.SUPPORT_NEVER) === '1',
+  );
   const [showThemePicker, setShowThemePicker] = useState(false);
   const [copied, setCopied] = useState(false);
+  const isSupportOpen = supportDialog !== null;
+  const isAutoSupport = supportDialog === 'auto';
   const { themeMeta } = useTheme();
   const handleOpenThemePicker = useCallback(() => setShowThemePicker(true), []);
   const handleCloseThemePicker = useCallback(
@@ -729,13 +778,13 @@ const App = () => {
   };
 
   useEffect(() => {
-    if (!showSupport) return;
+    if (!isSupportOpen) return;
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') setShowSupport(false);
+      if (e.key === 'Escape') setSupportDialog(null);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showSupport]);
+  }, [isSupportOpen]);
 
   const handleCgpaInput = useCallback(
     (setter) => (e) => {
@@ -834,7 +883,7 @@ const App = () => {
     const keysToRemove = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key && key.startsWith('ease-gpa-') && key !== 'ease-gpa-theme') {
+      if (key && key.startsWith('ease-gpa-') && !PRESERVED_RESET_KEYS.has(key)) {
         keysToRemove.push(key);
       }
     }
@@ -869,7 +918,20 @@ const App = () => {
     }));
   }, []);
 
-  const handleOpenSupport = useCallback(() => setShowSupport(true), []);
+  const handleOpenSupport = useCallback(() => {
+    writeStorageFlag(STORAGE_KEYS.SUPPORT_LAST_SHOWN, getTodayDateKey());
+    setSupportDialog('manual');
+  }, []);
+
+  const handleCloseSupport = useCallback(() => {
+    setSupportDialog(null);
+  }, []);
+
+  const handleToggleSupportNever = useCallback((e) => {
+    const checked = e.target.checked;
+    setSupportNeverAuto(checked);
+    writeStorageFlag(STORAGE_KEYS.SUPPORT_NEVER, checked ? '1' : null);
+  }, []);
 
   // Calculate required SGPA based on current CGPA and target CGPA
   const reqSGPAInfo = useMemo(() => {
@@ -939,6 +1001,81 @@ const App = () => {
       getSplitOverrides: isFirstYear ? getFirstYearSplitOverrides : undefined,
     });
   }, [activeSubjects, marks, targetGrades, isFirstYear]);
+
+  // Prefetch the static UPI QR asset during idle time after initial load
+  useEffect(() => {
+    if (typeof window === 'undefined' || navigator.connection?.saveData) {
+      return;
+    }
+
+    let idleId = null;
+    let timerId = null;
+
+    const prefetchQR = () => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = SUPPORT_QR_SRC;
+    };
+
+    const schedulePrefetch = () => {
+      if ('requestIdleCallback' in window) {
+        idleId = window.requestIdleCallback(prefetchQR, { timeout: 3000 });
+      } else {
+        timerId = window.setTimeout(prefetchQR, 1500);
+      }
+    };
+
+    if (document.readyState === 'complete') {
+      schedulePrefetch();
+    } else {
+      window.addEventListener('load', schedulePrefetch, { once: true });
+    }
+
+    return () => {
+      window.removeEventListener('load', schedulePrefetch);
+      if (idleId !== null && 'cancelIdleCallback' in window) {
+        window.cancelIdleCallback(idleId);
+      }
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+      }
+    };
+  }, []);
+
+  // Open Support dialog automatically 10s after all marks and subject target grades are completed, max once/day unless opted out
+  useEffect(() => {
+    if (
+      !calcData.allResultsComplete ||
+      supportNeverAuto ||
+      isSupportOpen ||
+      showThemePicker
+    ) {
+      return;
+    }
+
+    if (readStorageFlag(STORAGE_KEYS.SUPPORT_LAST_SHOWN) === getTodayDateKey()) {
+      return;
+    }
+
+    const timerId = setTimeout(() => {
+      writeStorageFlag(STORAGE_KEYS.SUPPORT_LAST_SHOWN, getTodayDateKey());
+      setSupportDialog('auto');
+    }, AUTO_SUPPORT_DELAY_MS);
+
+    return () => clearTimeout(timerId);
+  }, [
+    calcData.allResultsComplete,
+    supportNeverAuto,
+    isSupportOpen,
+    showThemePicker,
+    marks,
+    targetGrades,
+    currentCgpa,
+    targetCgpa,
+    selectedSemester,
+    selectedCycle,
+    selectedBranch,
+  ]);
 
   const showReset = Boolean(
     selectedSemester ||
@@ -1025,13 +1162,13 @@ const App = () => {
       </main>
 
       {/* ── Accessible Support Dialog ── */}
-      {showSupport && (
+      {isSupportOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="support-dialog-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
-          onClick={() => setShowSupport(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+          onClick={handleCloseSupport}
         >
           <div
             className="relative flex w-full max-w-md flex-col items-center gap-4 rounded-xl border border-border bg-card p-6 shadow-lg"
@@ -1039,7 +1176,7 @@ const App = () => {
           >
             <button
               type="button"
-              onClick={() => setShowSupport(false)}
+              onClick={handleCloseSupport}
               className="absolute top-4 right-4 rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary"
               aria-label="Close dialog"
             >
@@ -1065,12 +1202,12 @@ const App = () => {
             <div className="flex w-full flex-col items-center gap-3 rounded-lg border border-border bg-muted/30 p-4 dark:bg-field">
               <div className="rounded-lg border border-border bg-white p-2">
                 <img
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
-                    'upi://pay?pa=ruthlesscalm.dev@okicici&pn=PAVAN GOWDA S R&cu=INR&tn=EaseGPA Support',
-                  )}`}
+                  src={SUPPORT_QR_SRC}
                   alt="UPI QR Code for EaseGPA"
                   width="180"
                   height="180"
+                  loading="lazy"
+                  decoding="async"
                   className="h-[180px] w-[180px]"
                 />
               </div>
@@ -1101,6 +1238,22 @@ const App = () => {
                 )}
               </button>
             </div>
+
+            {isAutoSupport && (
+              <label
+                htmlFor="support-dont-show-again"
+                className="flex w-full cursor-pointer items-center justify-center gap-2 pt-1 text-xs text-muted-foreground select-none hover:text-foreground"
+              >
+                <input
+                  id="support-dont-show-again"
+                  type="checkbox"
+                  checked={supportNeverAuto}
+                  onChange={handleToggleSupportNever}
+                  className="h-3.5 w-3.5 cursor-pointer rounded border border-input accent-primary"
+                />
+                <span>Don&apos;t show this popup again</span>
+              </label>
+            )}
           </div>
         </div>
       )}
