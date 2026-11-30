@@ -102,24 +102,20 @@ export const THEMES = [
   },
 ];
 
+export const DEFAULT_THEME_ID = 'serika-dark';
+
 export const THEME_MAP = Object.fromEntries(THEMES.map((t) => [t.id, t]));
 
 export function resolveThemeId(raw) {
   if (raw && THEME_MAP[raw]) return raw;
   if (raw === 'dark') return 'nightfox';
   if (raw === 'light') return 'academic-light';
-  if (
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-color-scheme: dark)').matches
-  ) {
-    return 'nightfox';
-  }
-  return 'academic-light';
+  return DEFAULT_THEME_ID;
 }
 
 export function applyThemeToDocument(themeId) {
   if (typeof document === 'undefined') return;
-  const theme = THEME_MAP[themeId] || THEME_MAP['academic-light'];
+  const theme = THEME_MAP[themeId] || THEME_MAP[DEFAULT_THEME_ID];
   const root = document.documentElement;
   root.dataset.theme = theme.id;
   root.classList.toggle('dark', theme.mode === 'dark');

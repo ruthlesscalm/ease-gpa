@@ -123,6 +123,7 @@ const SubjectItem = memo(function SubjectItem({
   subjectState,
   handleInputChange,
   getSplitOverrides,
+  dataTour,
 }) {
   const splitOverrides = getSplitOverrides ? getSplitOverrides(subject) : undefined;
   const { hasMethodSelector, canToggleSplit, mseScale, maxMSE, maxCIA } =
@@ -151,7 +152,8 @@ const SubjectItem = memo(function SubjectItem({
   return (
     <Item
       variant="outline"
-      className="@container/card rounded-xl border-border/80 bg-card p-4 transition-colors duration-150 [contain:layout_style] hover:border-primary/45 sm:p-5 dark:border-border dark:bg-well"
+      data-tour={dataTour}
+      className="@container/card scroll-mt-5 rounded-xl border-border/80 bg-card p-4 transition-colors duration-150 [contain:layout_style] hover:border-primary/45 sm:p-5 dark:border-border dark:bg-well"
     >
       {/* ── Compact Header ── */}
       <div className="flex w-full items-center justify-between gap-2.5 border-b border-border/60 pb-3">
@@ -558,11 +560,15 @@ const ExamSubjectResult = memo(function ExamSubjectResult({
   targetGrade,
   sseInfo,
   onTargetChange,
+  dataTour,
 }) {
   const maxInternal = 60;
 
   return (
-    <div className="rounded-xl border border-border/80 bg-card p-4 transition-colors duration-150 [contain:layout_style] sm:p-5 dark:border-border dark:bg-well">
+    <div
+      data-tour={dataTour}
+      className="scroll-mt-5 rounded-xl border border-border/80 bg-card p-4 transition-colors duration-150 [contain:layout_style] sm:p-5 dark:border-border dark:bg-well"
+    >
       {/* Header */}
       <div className="mb-3.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
@@ -723,30 +729,36 @@ const TermSubjectsSection = memo(function TermSubjectsSection({
 }) {
   return (
     <div className="@container/section flex w-full flex-col gap-6">
-      {/* Marks Header */}
-      <div className="border-t border-border pt-5">
-        <h3 className="text-base font-bold text-foreground sm:text-lg">
-          Step 2 • Course Internals (MSE &amp; CIA)
-        </h3>
-        <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>
-      </div>
+      <div id="tour-subjects" className="flex flex-col gap-6 scroll-mt-5">
+        {/* Marks Header */}
+        <div className="border-t border-border pt-5">
+          <h3 className="text-base font-bold text-foreground sm:text-lg">
+            Step 2 • Course Internals (MSE &amp; CIA)
+          </h3>
+          <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>
+        </div>
 
-      {/* Subject Cards Form */}
-      <form className="grid w-full grid-cols-1 gap-4 @[740px]/section:grid-cols-2">
-        {subjects.map((subject) => (
-          <SubjectItem
-            key={subject.alias}
-            subject={subject}
-            subjectState={marks[subject.alias] || EMPTY_SUBJECT_STATE}
-            handleInputChange={handleInputChange}
-            getSplitOverrides={getSplitOverrides}
-          />
-        ))}
-      </form>
+        {/* Subject Cards Form */}
+        <form className="grid w-full grid-cols-1 gap-4 @[740px]/section:grid-cols-2">
+          {subjects.map((subject, index) => (
+            <SubjectItem
+              key={subject.alias}
+              subject={subject}
+              subjectState={marks[subject.alias] || EMPTY_SUBJECT_STATE}
+              handleInputChange={handleInputChange}
+              getSplitOverrides={getSplitOverrides}
+              dataTour={index === 0 ? 'sample-subject' : undefined}
+            />
+          ))}
+        </form>
+      </div>
 
       {/* Target Grades Section */}
       {hasAnyMarks && (
-        <div className="flex flex-col gap-4 border-t border-border pt-6">
+        <div
+          id="tour-targets"
+          className="flex flex-col gap-4 border-t border-border pt-6 scroll-mt-5"
+        >
           <div>
             <h3 className="text-base font-bold text-foreground sm:text-lg">
               Step 3 • Target Grades &amp; Exam Strategy
@@ -764,7 +776,7 @@ const TermSubjectsSection = memo(function TermSubjectsSection({
             <div className="grid grid-cols-1 gap-4 @[740px]/section:grid-cols-2">
               {results
                 .filter((r) => r.type === 'exam')
-                .map((r) => (
+                .map((r, index) => (
                   <ExamSubjectResult
                     key={r.alias}
                     subject={r}
@@ -773,6 +785,7 @@ const TermSubjectsSection = memo(function TermSubjectsSection({
                     targetGrade={r.targetGrade}
                     sseInfo={r.sseInfo}
                     onTargetChange={onTargetChange}
+                    dataTour={index === 0 ? 'sample-target' : undefined}
                   />
                 ))}
             </div>

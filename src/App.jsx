@@ -26,10 +26,14 @@ import {
   memo,
 } from 'react';
 import { ThemePickerModal } from '@/components/ThemePickerModal';
+import { TutorialModal } from '@/components/TutorialModal';
+import { SAMPLE_TOUR_DATA } from '@/lib/tourSample';
+import upiQrUrl from '@/assets/upi-qr.png?no-inline';
 import { useTheme } from '@/context/ThemeContext';
 import {
   Palette,
   GraduationCap,
+  HelpCircle,
   RotateCcw,
   Coffee,
   X,
@@ -69,16 +73,18 @@ const STORAGE_KEYS = {
   TARGET_GRADES: 'ease-gpa-target-grades',
   SUPPORT_LAST_SHOWN: 'ease-gpa-support-last-shown',
   SUPPORT_NEVER: 'ease-gpa-support-never',
+  TUTORIAL_SEEN: 'ease-gpa-tutorial-seen',
 };
 
 const PRESERVED_RESET_KEYS = new Set([
   'ease-gpa-theme',
   STORAGE_KEYS.SUPPORT_LAST_SHOWN,
   STORAGE_KEYS.SUPPORT_NEVER,
+  STORAGE_KEYS.TUTORIAL_SEEN,
 ]);
 
 const AUTO_SUPPORT_DELAY_MS = 10_000;
-const SUPPORT_QR_SRC = `${import.meta.env.BASE_URL}upi-qr.svg`;
+const SUPPORT_QR_SRC = upiQrUrl;
 
 function getTodayDateKey() {
   const now = new Date();
@@ -143,15 +149,20 @@ function getPopupBlocker({
 
 const AppHeader = memo(function AppHeader({
   showReset,
+<<<<<<< HEAD
   onReset,
   showDemo,
   onApplyDemo,
+=======
+  onRequestReset,
+  onOpenTutorial,
+>>>>>>> 9f83398eefaff2a8ec60d914afe9546a99a2a648
   themeMeta,
   onOpenThemePicker,
 }) {
   return (
     <header className="flex w-full items-center justify-between gap-2.5 border-b border-border pb-4 sm:gap-3">
-      <div className="flex min-w-0 items-center gap-3 sm:gap-3.5">
+      <div className="flex min-w-0 items-center gap-2.5 sm:gap-3.5">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/60 text-primary sm:h-12 sm:w-12 dark:bg-field">
           <GraduationCap className="h-6 w-6" aria-hidden="true" />
         </div>
@@ -173,21 +184,37 @@ const AppHeader = memo(function AppHeader({
         </div>
       </div>
 
+<<<<<<< HEAD
       <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
         {showDemo && <DemoMenu onApply={onApplyDemo} />}
 
+=======
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+>>>>>>> 9f83398eefaff2a8ec60d914afe9546a99a2a648
         {showReset && (
           <button
             id="reset-all"
             type="button"
-            onClick={onReset}
+            onClick={onRequestReset}
             aria-label="Reset all inputs"
-            className="flex h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive focus-visible:ring-2 focus-visible:ring-primary sm:h-11 sm:px-3.5"
+            title="Reset all inputs"
+            className="flex h-9.5 w-9.5 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card text-sm font-medium text-muted-foreground transition-colors hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive focus-visible:ring-2 focus-visible:ring-primary sm:h-11 sm:w-auto sm:px-3.5"
           >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            <span>Reset</span>
+            <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">Reset</span>
           </button>
         )}
+
+        <button
+          id="open-tutorial"
+          type="button"
+          onClick={onOpenTutorial}
+          aria-label="Open quick guide"
+          title="Quick guide"
+          className="flex h-9.5 w-9.5 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:border-field-hover hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary sm:h-11 sm:w-11"
+        >
+          <HelpCircle className="h-4.5 w-4.5" aria-hidden="true" />
+        </button>
 
         <button
           id="theme-picker-trigger"
@@ -195,7 +222,7 @@ const AppHeader = memo(function AppHeader({
           onClick={onOpenThemePicker}
           aria-label={`Change theme (current: ${themeMeta.label})`}
           title={`Theme: ${themeMeta.label}`}
-          className="flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-sm font-medium text-foreground transition-colors hover:border-field-hover hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary sm:h-11 sm:px-3"
+          className="flex h-9.5 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-2 text-sm font-medium text-foreground transition-colors hover:border-field-hover hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary sm:h-11 sm:px-3"
         >
           <Palette className="h-4.5 w-4.5 shrink-0 text-primary" aria-hidden="true" />
           <span className="hidden max-w-[8.5rem] truncate sm:inline">
@@ -237,7 +264,12 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
 }) {
   return (
     <>
-      <div className="border-b border-border pb-4">
+      <div
+        id="tour-setup"
+        data-tour="setup-fields"
+        className="flex flex-col gap-6 scroll-mt-5"
+      >
+        <div className="border-b border-border pb-4">
         <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
           Step 1 • Configuration
         </span>
@@ -479,6 +511,7 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
           </div>
         </div>
       )}
+      </div>
 
       {/* ── Required SGPA Roadmap Banner ── */}
       {reqSGPAInfo &&
@@ -561,7 +594,10 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
 
       {/* Guided Setup Message if stream not chosen */}
       {!isFirstYear && !hasSelectedStream && (
-        <div className="flex items-center gap-3.5 rounded-lg border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground sm:p-5 dark:bg-field/60">
+        <div
+          id="tour-guided-box"
+          className="flex items-center gap-3.5 rounded-lg border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground scroll-mt-5 sm:p-5 dark:bg-field/60"
+        >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground dark:bg-card">
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </div>
@@ -662,6 +698,10 @@ const App = () => {
     () => readStorageFlag(STORAGE_KEYS.SUPPORT_NEVER) === '1',
   );
   const [showThemePicker, setShowThemePicker] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(
+    () => readStorageFlag(STORAGE_KEYS.TUTORIAL_SEEN) !== '1',
+  );
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [copied, setCopied] = useState(false);
   const isSupportOpen = supportDialog !== null;
   const isAutoSupport = supportDialog === 'auto';
@@ -671,10 +711,13 @@ const App = () => {
     () => setShowThemePicker(false),
     [],
   );
-
-  const semNum = selectedSemester ? Number(selectedSemester) : null;
-  const isFirstYear = semNum !== null && semNum <= 2;
-  const isHigherSem = semNum !== null && semNum > 2;
+  const handleOpenTutorial = useCallback(() => setShowTutorial(true), []);
+  const handleCloseTutorial = useCallback(() => {
+    writeStorageFlag(STORAGE_KEYS.TUTORIAL_SEEN, '1');
+    setShowTutorial(false);
+  }, []);
+  const handleRequestReset = useCallback(() => setShowResetConfirm(true), []);
+  const handleCancelReset = useCallback(() => setShowResetConfirm(false), []);
 
   const storagePrefix = getStoragePrefix(
     selectedSemester,
@@ -803,6 +846,20 @@ const App = () => {
   };
 
   useEffect(() => {
+    if (!showTutorial) return;
+    writeStorageFlag(STORAGE_KEYS.TUTORIAL_SEEN, '1');
+  }, [showTutorial]);
+
+  useEffect(() => {
+    if (!showResetConfirm) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setShowResetConfirm(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showResetConfirm]);
+
+  useEffect(() => {
     if (!isSupportOpen) return;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') setSupportDialog(null);
@@ -915,6 +972,7 @@ const App = () => {
     keysToRemove.forEach((key) => localStorage.removeItem(key));
   }, []);
 
+<<<<<<< HEAD
   // Dev-only helper: load a full scenario and reset the popup guards so the
   // auto support dialog can be exercised repeatedly without waiting a day.
   const applyDemoScenario = useCallback(
@@ -945,6 +1003,12 @@ const App = () => {
     },
     [flushTermStorage],
   );
+=======
+  const handleConfirmReset = useCallback(() => {
+    handleReset();
+    setShowResetConfirm(false);
+  }, [handleReset]);
+>>>>>>> 9f83398eefaff2a8ec60d914afe9546a99a2a648
 
   const handleInputChange = useCallback((value, field, alias, max) => {
     const isMetaField = field === 'method' || field === 'mseScale';
@@ -989,13 +1053,27 @@ const App = () => {
     writeStorageFlag(STORAGE_KEYS.SUPPORT_NEVER, checked ? '1' : null);
   }, []);
 
+  // Derive display values: temporarily showcase realistic sample data while the tour runs
+  // without mutating user inputs or localStorage.
+  const tourSample = showTutorial ? SAMPLE_TOUR_DATA : null;
+  const viewSemester = tourSample ? tourSample.semester : selectedSemester;
+  const viewCycle = tourSample ? tourSample.cycle : selectedCycle;
+  const viewBranch = tourSample ? tourSample.branch : selectedBranch;
+  const viewCurrentCgpa = tourSample ? tourSample.currentCgpa : currentCgpa;
+  const viewTargetCgpa = tourSample ? tourSample.targetCgpa : targetCgpa;
+  const viewMarks = tourSample ? tourSample.marks : marks;
+  const viewTargetGrades = tourSample ? tourSample.targetGrades : targetGrades;
+  const viewSemNum = viewSemester ? Number(viewSemester) : null;
+  const viewIsFirstYear = viewSemNum !== null && viewSemNum <= 2;
+  const viewIsHigherSem = viewSemNum !== null && viewSemNum > 2;
+
   // Calculate required SGPA based on current CGPA and target CGPA
   const reqSGPAInfo = useMemo(() => {
-    if (!semNum || !targetCgpa) return null;
-    const target = parseFloat(targetCgpa);
+    if (!viewSemNum || !viewTargetCgpa) return null;
+    const target = parseFloat(viewTargetCgpa);
     if (isNaN(target) || target <= 0 || target > 10) return null;
 
-    if (semNum === 1) {
+    if (viewSemNum === 1) {
       return {
         requiredSGPA: target,
         maxPossibleCGPA: 10,
@@ -1004,11 +1082,11 @@ const App = () => {
       };
     }
 
-    const current = parseFloat(currentCgpa);
+    const current = parseFloat(viewCurrentCgpa);
     if (isNaN(current) || current < 0 || current > 10) return null;
 
-    const required = semNum * target - (semNum - 1) * current;
-    const maxPossible = ((semNum - 1) * current + 10) / semNum;
+    const required = viewSemNum * target - (viewSemNum - 1) * current;
+    const maxPossible = ((viewSemNum - 1) * current + 10) / viewSemNum;
     const roundedReq = Math.round(required * 100) / 100;
     const roundedMax = Math.round(maxPossible * 100) / 100;
 
@@ -1017,10 +1095,10 @@ const App = () => {
       explanation = `Reaching a ${target.toFixed(2)} CGPA requires an SGPA of ${roundedReq.toFixed(2)} (exceeds the 10.00 scale). With a perfect 10.00 SGPA, your maximum possible CGPA this semester is ${roundedMax.toFixed(2)}.`;
     } else if (required <= 0) {
       explanation = `Your target CGPA of ${target.toFixed(2)} is secured as long as you clear all semester courses.`;
-    } else if (semNum === 2) {
+    } else if (viewSemNum === 2) {
       explanation = `With a 1st Sem CGPA of ${current.toFixed(2)}, you need an SGPA of ${roundedReq.toFixed(2)} in Semester 2 to achieve a cumulative ${target.toFixed(2)} CGPA.`;
     } else {
-      explanation = `With a current CGPA of ${current.toFixed(2)}, you need an SGPA of ${roundedReq.toFixed(2)} in Semester ${semNum} to achieve your cumulative ${target.toFixed(2)} CGPA goal.`;
+      explanation = `With a current CGPA of ${current.toFixed(2)}, you need an SGPA of ${roundedReq.toFixed(2)} in Semester ${viewSemNum} to achieve your cumulative ${target.toFixed(2)} CGPA goal.`;
     }
 
     return {
@@ -1029,34 +1107,36 @@ const App = () => {
       achievable: required <= 10,
       explanation,
     };
-  }, [semNum, targetCgpa, currentCgpa]);
+  }, [viewSemNum, viewTargetCgpa, viewCurrentCgpa]);
 
   const hasSelectedStream =
-    (isFirstYear &&
-      (selectedCycle === 'physics' || selectedCycle === 'chemistry')) ||
-    (isHigherSem && Boolean(selectedBranch));
+    (viewIsFirstYear &&
+      (viewCycle === 'physics' || viewCycle === 'chemistry')) ||
+    (viewIsHigherSem && Boolean(viewBranch));
 
   const activeSubjects = useMemo(() => {
-    if (isFirstYear) {
-      return getFirstYearSubjects(selectedCycle, selectedSemester);
+    if (viewIsFirstYear) {
+      return getFirstYearSubjects(viewCycle, viewSemester);
     }
-    if (isHigherSem && selectedBranch) {
-      return getSubjects(selectedSemester, selectedBranch);
+    if (viewIsHigherSem && viewBranch) {
+      return getSubjects(viewSemester, viewBranch);
     }
     return null;
-  }, [isFirstYear, isHigherSem, selectedCycle, selectedBranch, selectedSemester]);
+  }, [viewIsFirstYear, viewIsHigherSem, viewCycle, viewBranch, viewSemester]);
 
   const calcData = useMemo(() => {
     return computeTermSummary({
       subjects: activeSubjects,
-      marks,
-      targetGrades,
-      isExamSubject: isFirstYear
+      marks: viewMarks,
+      targetGrades: viewTargetGrades,
+      isExamSubject: viewIsFirstYear
         ? (subject) => subject.credits >= 3
         : (subject) => Boolean(subject.sse),
-      getSplitOverrides: isFirstYear ? getFirstYearSplitOverrides : undefined,
+      getSplitOverrides: viewIsFirstYear
+        ? getFirstYearSplitOverrides
+        : undefined,
     });
-  }, [activeSubjects, marks, targetGrades, isFirstYear]);
+  }, [activeSubjects, viewMarks, viewTargetGrades, viewIsFirstYear]);
 
   // Prefetch the static UPI QR asset during idle time after initial load
   useEffect(() => {
@@ -1100,6 +1180,7 @@ const App = () => {
 
   // Open Support dialog automatically 10s after all marks and subject target grades are completed, max once/day unless opted out
   useEffect(() => {
+<<<<<<< HEAD
     const blocker = getPopupBlocker({
       allResultsComplete: calcData.allResultsComplete,
       supportNeverAuto,
@@ -1108,6 +1189,18 @@ const App = () => {
       alreadyShownToday:
         readStorageFlag(STORAGE_KEYS.SUPPORT_LAST_SHOWN) === getTodayDateKey(),
     });
+=======
+    if (
+      !calcData.allResultsComplete ||
+      supportNeverAuto ||
+      isSupportOpen ||
+      showThemePicker ||
+      showTutorial ||
+      showResetConfirm
+    ) {
+      return;
+    }
+>>>>>>> 9f83398eefaff2a8ec60d914afe9546a99a2a648
 
     if (blocker) {
       popupDeadlineRef.current = null;
@@ -1126,6 +1219,8 @@ const App = () => {
     supportNeverAuto,
     isSupportOpen,
     showThemePicker,
+    showTutorial,
+    showResetConfirm,
     marks,
     targetGrades,
     currentCgpa,
@@ -1159,12 +1254,20 @@ const App = () => {
 
   return (
     <div className="relative min-h-[100dvh] bg-background text-foreground">
-      <main className="mx-auto flex min-h-[100dvh] w-full max-w-[1560px] flex-col gap-6 px-4 py-5 sm:gap-8 sm:px-6 sm:py-8 lg:px-8">
+      <main
+        inert={showTutorial || undefined}
+        className="mx-auto flex min-h-[100dvh] w-full max-w-[1560px] flex-col gap-6 px-4 py-5 sm:gap-8 sm:px-6 sm:py-8 lg:px-8"
+      >
         <AppHeader
           showReset={showReset}
+<<<<<<< HEAD
           onReset={handleReset}
           showDemo={import.meta.env.DEV}
           onApplyDemo={applyDemoScenario}
+=======
+          onRequestReset={handleRequestReset}
+          onOpenTutorial={handleOpenTutorial}
+>>>>>>> 9f83398eefaff2a8ec60d914afe9546a99a2a648
           themeMeta={themeMeta}
           onOpenThemePicker={handleOpenThemePicker}
         />
@@ -1173,16 +1276,19 @@ const App = () => {
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_390px] xl:grid-cols-[minmax(0,1fr)_440px] 2xl:grid-cols-[minmax(0,1fr)_470px]">
           {/* Left Column: Setup & Subject Marks Strategy Form */}
           <div className="flex min-w-0 flex-col gap-6">
-            <Card className="@container/panel flex w-full flex-col gap-6 overflow-visible rounded-xl border border-border bg-card p-5 ring-0 shadow-xs sm:p-7 dark:shadow-none">
+            <Card
+              id="tour-workspace"
+              className="@container/panel flex w-full flex-col gap-6 overflow-visible rounded-xl border border-border bg-card p-5 ring-0 shadow-xs scroll-mt-5 sm:p-7 dark:shadow-none"
+            >
               <AcademicSetupPanel
-                selectedSemester={selectedSemester}
-                selectedCycle={selectedCycle}
-                selectedBranch={selectedBranch}
-                currentCgpa={currentCgpa}
-                targetCgpa={targetCgpa}
-                semNum={semNum}
-                isFirstYear={isFirstYear}
-                isHigherSem={isHigherSem}
+                selectedSemester={viewSemester}
+                selectedCycle={viewCycle}
+                selectedBranch={viewBranch}
+                currentCgpa={viewCurrentCgpa}
+                targetCgpa={viewTargetCgpa}
+                semNum={viewSemNum}
+                isFirstYear={viewIsFirstYear}
+                isHigherSem={viewIsHigherSem}
                 hasSelectedStream={hasSelectedStream}
                 reqSGPAInfo={reqSGPAInfo}
                 onSemesterChange={handleSemesterChange}
@@ -1194,27 +1300,27 @@ const App = () => {
                 onSetTargetCgpa={setTargetCgpa}
               />
 
-              {isFirstYear && (
+              {viewIsFirstYear && (
                 <FirstYear
-                  selectedCycle={selectedCycle}
-                  selectedSemester={selectedSemester}
+                  selectedCycle={viewCycle}
+                  selectedSemester={viewSemester}
                   subjects={activeSubjects}
                   results={calcData.results}
                   hasAnyMarks={calcData.hasAnyMarks}
-                  marks={marks}
+                  marks={viewMarks}
                   handleInputChange={handleInputChange}
                   onTargetChange={handleTargetGradeChange}
                 />
               )}
 
-              {isHigherSem && selectedBranch && (
+              {viewIsHigherSem && viewBranch && (
                 <SecondYear
-                  selectedBranch={selectedBranch}
-                  selectedSemester={selectedSemester}
+                  selectedBranch={viewBranch}
+                  selectedSemester={viewSemester}
                   subjects={activeSubjects}
                   results={calcData.results}
                   hasAnyMarks={calcData.hasAnyMarks}
-                  marks={marks}
+                  marks={viewMarks}
                   handleInputChange={handleInputChange}
                   onTargetChange={handleTargetGradeChange}
                 />
@@ -1223,7 +1329,7 @@ const App = () => {
           </div>
 
           {/* Right Column: Sticky Live SGPA Prediction Panel */}
-          <div className="min-w-0 lg:sticky lg:top-6">
+          <div id="tour-prediction" className="min-w-0 scroll-mt-5 lg:sticky lg:top-6">
             <PredictionSidebar
               sgpa={calcData.sgpa}
               results={calcData.results}
@@ -1280,7 +1386,6 @@ const App = () => {
                   alt="UPI QR Code for EaseGPA"
                   width="180"
                   height="180"
-                  loading="lazy"
                   decoding="async"
                   className="h-[180px] w-[180px]"
                 />
@@ -1337,6 +1442,7 @@ const App = () => {
         onClose={handleCloseThemePicker}
       />
 
+<<<<<<< HEAD
       {import.meta.env.DEV && (
         <DevPopupIndicator
           blocker={popupBlocker}
@@ -1345,6 +1451,59 @@ const App = () => {
           detail={popupDetail}
           isAuto={isAutoSupport}
         />
+=======
+      <TutorialModal open={showTutorial} onClose={handleCloseTutorial} />
+
+      {/* ── Reset Confirmation Dialog ── */}
+      {showResetConfirm && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reset-confirm-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+          onClick={handleCancelReset}
+        >
+          <div
+            className="relative flex w-full max-w-sm flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-lg sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-destructive/30 bg-destructive/10 text-destructive">
+                <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <h2
+                  id="reset-confirm-title"
+                  className="text-base font-bold text-foreground"
+                >
+                  Reset all entered data?
+                </h2>
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                  This clears your selected semester, branch, CGPA values, and all saved marks &amp; target grades.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={handleCancelReset}
+                autoFocus
+                className="h-9 cursor-pointer rounded-lg border border-border bg-field px-3.5 text-sm font-medium text-foreground transition-colors hover:border-field-hover hover:bg-well focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmReset}
+                className="h-9 cursor-pointer rounded-lg bg-destructive px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-destructive"
+              >
+                Reset Everything
+              </button>
+            </div>
+          </div>
+        </div>
+>>>>>>> 9f83398eefaff2a8ec60d914afe9546a99a2a648
       )}
 
       <Analytics />
