@@ -28,6 +28,7 @@ import {
 import { ThemePickerModal } from '@/components/ThemePickerModal';
 import { TutorialModal } from '@/components/TutorialModal';
 import { SAMPLE_TOUR_DATA } from '@/lib/tourSample';
+import upiQrUrl from '@/assets/upi-qr.png?no-inline';
 import { useTheme } from '@/context/ThemeContext';
 import {
   Palette,
@@ -80,7 +81,7 @@ const PRESERVED_RESET_KEYS = new Set([
 ]);
 
 const AUTO_SUPPORT_DELAY_MS = 10_000;
-const SUPPORT_QR_SRC = `${import.meta.env.BASE_URL}upi-qr.svg`;
+const SUPPORT_QR_SRC = upiQrUrl;
 
 function getTodayDateKey() {
   const now = new Date();
@@ -1286,7 +1287,6 @@ const App = () => {
                   alt="UPI QR Code for EaseGPA"
                   width="180"
                   height="180"
-                  loading="lazy"
                   decoding="async"
                   className="h-[180px] w-[180px]"
                 />
