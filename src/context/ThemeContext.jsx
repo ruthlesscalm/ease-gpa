@@ -1,37 +1,69 @@
-import { createContext, useContext, useState, useLayoutEffect, useMemo, useCallback } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  useLayoutEffect,
+  useMemo,
+  useCallback,
+} from 'react';
+import {
+  THEMES,
+  THEME_MAP,
+  resolveThemeId,
+  applyThemeToDocument,
+} from '@/lib/themes';
 
 const ThemeContext = createContext(undefined);
 
+const STORAGE_KEY = 'ease-gpa-theme';
+
 function getInitialTheme() {
   if (typeof window !== 'undefined') {
-    const stored = localStorage.getItem('ease-gpa-theme');
-    if (stored === 'dark' || stored === 'light') return stored;
-    return window.matchMedia('(prefers-color-scheme: dark)').matches
-      ? 'dark'
-      : 'light';
+    return resolveThemeId(localStorage.getItem(STORAGE_KEY));
   }
-  return 'light';
+  return 'academic-light';
 }
 
 export function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState(getInitialTheme);
+  const [theme, setThemeState] = useState(getInitialTheme);
 
   useLayoutEffect(() => {
-    const root = document.documentElement;
-    root.classList.toggle('dark', theme === 'dark');
-    localStorage.setItem('ease-gpa-theme', theme);
+    applyThemeToDocument(theme);
+    localStorage.setItem(STORAGE_KEY, theme);
   }, [theme]);
 
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  const setTheme = useCallback((nextId) => {
+    if (THEME_MAP[nextId]) {
+      setThemeState(nextId);
+    }
   }, []);
 
-  const value = useMemo(() => ({ theme, toggleTheme }), [theme, toggleTheme]);
+  const previewTheme = useCallback((id) => {
+    if (THEME_MAP[id]) {
+      applyThemeToDocument(id);
+    }
+  }, []);
+
+  const resetPreview = useCallback(() => {
+    applyThemeToDocument(theme);
+  }, [theme]);
+
+  const themeMeta = THEME_MAP[theme] || THEME_MAP['academic-light'];
+
+  const value = useMemo(
+    () => ({
+      theme,
+      themeMeta,
+      themes: THEMES,
+      setTheme,
+      previewTheme,
+      resetPreview,
+    }),
+    [theme, themeMeta, setTheme, previewTheme, resetPreview],
+  );
 
   return (
-    <ThemeContext.Provider value={value}>
-      {children}
-    </ThemeContext.Provider>
+    <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
   );
 }
 

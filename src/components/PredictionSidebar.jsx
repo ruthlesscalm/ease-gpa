@@ -2,25 +2,25 @@ import { memo } from 'react';
 import { getGradeFromMarks } from '@/lib/grading';
 
 const BADGE_DOT_COLORS = [
-  'bg-blue-600 dark:bg-[#7aa6e0]',
-  'bg-purple-600 dark:bg-[#9d79d6]',
-  'bg-cyan-500 dark:bg-[#63cdcf]',
-  'bg-emerald-600 dark:bg-[#81b29a]',
-  'bg-amber-500 dark:bg-[#dbc074]',
-  'bg-rose-500 dark:bg-[#d46a84]',
-  'bg-indigo-600 dark:bg-[#86abdc]',
-  'bg-teal-600 dark:bg-[#63cdcf]',
+  'bg-tone-info',
+  'bg-primary',
+  'bg-tone-cyan',
+  'bg-tone-good',
+  'bg-tone-warn',
+  'bg-tone-bad',
+  'bg-tone-orange',
+  'bg-tone-cyan',
 ];
 
 const GRADE_BADGE_STYLES = {
-  O: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:border-[#81b29a]/40 dark:bg-[#81b29a]/12 dark:text-[#98c9b0]',
-  'A+': 'border-blue-500/40 bg-blue-500/10 text-blue-600 dark:border-[#7aa6e0]/40 dark:bg-[#7aa6e0]/12 dark:text-[#8bb5ea]',
-  A: 'border-indigo-500/40 bg-indigo-500/10 text-indigo-600 dark:border-[#63cdcf]/35 dark:bg-[#63cdcf]/10 dark:text-[#63cdcf]',
-  'B+': 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:border-[#dbc074]/35 dark:bg-[#dbc074]/12 dark:text-[#dbc074]',
-  B: 'border-orange-500/40 bg-orange-500/10 text-orange-600 dark:border-[#f4a261]/35 dark:bg-[#f4a261]/12 dark:text-[#f4a261]',
-  C: 'border-yellow-500/40 bg-yellow-500/10 text-yellow-600 dark:border-[#dbc074]/30 dark:bg-[#dbc074]/10 dark:text-[#dbc074]',
-  P: 'border-slate-500/40 bg-slate-500/10 text-slate-600 dark:border-[#8a9bb2]/30 dark:bg-[#8a9bb2]/10 dark:text-[#aeafb0]',
-  F: 'border-red-500/40 bg-red-500/10 text-red-600 dark:border-[#d46a84]/40 dark:bg-[#d46a84]/12 dark:text-[#e08298]',
+  O: 'border-tone-good/40 bg-tone-good/12 text-tone-good',
+  'A+': 'border-tone-info/40 bg-tone-info/12 text-tone-info',
+  A: 'border-tone-cyan/35 bg-tone-cyan/10 text-tone-cyan',
+  'B+': 'border-tone-warn/35 bg-tone-warn/12 text-tone-warn',
+  B: 'border-tone-orange/35 bg-tone-orange/12 text-tone-orange',
+  C: 'border-tone-warn/30 bg-tone-warn/10 text-tone-warn',
+  P: 'border-border bg-muted/40 text-muted-foreground',
+  F: 'border-tone-bad/40 bg-tone-bad/12 text-tone-bad',
 };
 
 function getClassification(sgpa, targetSGPA) {
@@ -92,38 +92,79 @@ const PredictionSidebar = memo(function PredictionSidebar({
   const classification = getClassification(sgpa, targetSGPA);
 
   return (
-    <div className="flex w-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-md shadow-indigo-500/5 [contain:layout_style] dark:border-[#31445c] dark:shadow-none">
+    <div className="flex w-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-md shadow-indigo-500/5 [contain:layout_style] dark:shadow-none">
       {/* ── Top Hero Gradient Card ── */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-[#5338ec] via-[#6340ed] to-[#7f42ef] p-6 text-white sm:p-7 dark:border-b dark:border-[#31445c] dark:from-[#131a24] dark:via-[#192330] dark:to-[#1f2c3f] dark:text-[#d8dce2]">
+      <div
+        className="relative overflow-hidden p-6 sm:p-7 dark:border-b dark:border-border"
+        style={{
+          backgroundImage:
+            'linear-gradient(135deg, var(--hero-from), var(--hero-via), var(--hero-to))',
+          color: 'var(--hero-fg)',
+        }}
+      >
         {/* Zero-cost radial highlight */}
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.16),transparent_58%)] dark:bg-[radial-gradient(circle_at_top_right,rgba(122,166,224,0.16),transparent_60%)]" />
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage:
+              'radial-gradient(circle at top right, var(--hero-glow), transparent 60%)',
+          }}
+        />
 
         {/* Live Status Pill */}
-        <div className="relative inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-white dark:border dark:border-[#7aa6e0]/35 dark:bg-[#7aa6e0]/12 dark:text-[#8bb5ea]">
+        <div
+          className="relative inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold uppercase tracking-wider"
+          style={{
+            backgroundColor: 'var(--hero-pill-bg)',
+            borderColor: 'var(--hero-pill-border)',
+            color: 'var(--hero-pill-fg)',
+          }}
+        >
           SGPA PREDICTION
         </div>
 
         {/* Score Gauge & Status Row */}
         <div className="relative mt-5 flex items-center gap-4">
           {/* Circular Score Gauge */}
-          <div className="relative flex h-22 w-22 shrink-0 flex-col items-center justify-center rounded-full border-[5px] border-white/30 bg-white/10 sm:h-24 sm:w-24 dark:border-[#7aa6e0]/45 dark:bg-[#131a24]/85">
-            <span className="text-2xl font-black leading-none tracking-tight text-white sm:text-3xl dark:text-[#e4e8ee]">
+          <div
+            className="relative flex h-22 w-22 shrink-0 flex-col items-center justify-center rounded-full border-[5px] sm:h-24 sm:w-24"
+            style={{
+              backgroundColor: 'var(--hero-gauge-bg)',
+              borderColor: 'var(--hero-gauge-border)',
+            }}
+          >
+            <span
+              className="text-2xl font-black leading-none tracking-tight sm:text-3xl"
+              style={{ color: 'var(--hero-fg)' }}
+            >
               {sgpa != null && sgpa > 0 ? sgpa.toFixed(2) : '0.00'}
             </span>
-            <span className="mt-1 text-[0.65rem] font-bold uppercase tracking-wider text-white/80 dark:text-[#8a9bb2]">
+            <span
+              className="mt-1 text-[0.65rem] font-bold uppercase tracking-wider"
+              style={{ color: 'var(--hero-muted)' }}
+            >
               / 10 SGPA
             </span>
           </div>
 
           {/* Details */}
           <div className="flex min-w-0 flex-col">
-            <span className="text-xs font-semibold uppercase tracking-wider text-white/75 dark:text-[#8a9bb2]">
+            <span
+              className="text-xs font-semibold uppercase tracking-wider"
+              style={{ color: 'var(--hero-muted)' }}
+            >
               Expected SGPA
             </span>
-            <span className="text-lg font-extrabold tracking-tight text-white sm:text-xl dark:text-[#e4e8ee]">
+            <span
+              className="text-lg font-extrabold tracking-tight sm:text-xl"
+              style={{ color: 'var(--hero-fg)' }}
+            >
               {classification.title} {classification.icon}
             </span>
-            <p className="mt-0.5 text-xs leading-snug text-white/85 sm:text-[0.8125rem] dark:text-[#aeafb0]">
+            <p
+              className="mt-0.5 text-xs leading-snug sm:text-[0.8125rem]"
+              style={{ color: 'var(--hero-muted)' }}
+            >
               {classification.desc}
             </p>
           </div>
@@ -139,9 +180,9 @@ const PredictionSidebar = memo(function PredictionSidebar({
           </span>
 
           {results.length === 0 ? (
-            <div className="flex flex-col gap-3 rounded-xl border border-dashed border-border bg-muted/30 p-4 text-xs leading-relaxed text-muted-foreground dark:border-[#31445c] dark:bg-[#131a24]/60">
+            <div className="flex flex-col gap-3 rounded-xl border border-dashed border-border bg-muted/30 p-4 text-xs leading-relaxed text-muted-foreground dark:bg-field/60">
               {targetSGPA != null && targetSGPA > 0 && (
-                <div className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2 dark:border-[#31445c] dark:bg-[#1b2636]">
+                <div className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2 dark:bg-well">
                   <span className="font-medium text-foreground">
                     Target Sem SGPA
                   </span>

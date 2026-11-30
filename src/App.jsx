@@ -25,10 +25,10 @@ import {
   useRef,
   memo,
 } from 'react';
+import { ThemePickerModal } from '@/components/ThemePickerModal';
 import { useTheme } from '@/context/ThemeContext';
 import {
-  Sun,
-  Moon,
+  Palette,
   GraduationCap,
   RotateCcw,
   Coffee,
@@ -85,13 +85,13 @@ function getStoragePrefix(semester, cycle, branch) {
 const AppHeader = memo(function AppHeader({
   showReset,
   onReset,
-  theme,
-  onToggleTheme,
+  themeMeta,
+  onOpenThemePicker,
 }) {
   return (
     <header className="flex w-full items-center justify-between gap-3 border-b border-border pb-4">
       <div className="flex min-w-0 items-center gap-3.5">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/60 text-primary sm:h-12 sm:w-12 dark:border-[#31445c] dark:bg-[#131a24]">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/60 text-primary sm:h-12 sm:w-12 dark:bg-field">
           <GraduationCap className="h-6 w-6" aria-hidden="true" />
         </div>
         <div className="min-w-0">
@@ -124,17 +124,26 @@ const AppHeader = memo(function AppHeader({
         )}
 
         <button
-          id="theme-toggle"
+          id="theme-picker-trigger"
           type="button"
-          onClick={onToggleTheme}
-          aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary sm:h-11 sm:w-11"
+          onClick={onOpenThemePicker}
+          aria-label={`Change theme (current: ${themeMeta.label})`}
+          title={`Theme: ${themeMeta.label}`}
+          className="flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-sm font-medium text-foreground transition-colors hover:border-field-hover hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary sm:h-11 sm:px-3"
         >
-          {theme === 'dark' ? (
-            <Sun className="h-5 w-5 text-amber-400" aria-hidden="true" />
-          ) : (
-            <Moon className="h-5 w-5 text-slate-700" aria-hidden="true" />
-          )}
+          <Palette className="h-4.5 w-4.5 shrink-0 text-primary" aria-hidden="true" />
+          <span className="hidden max-w-[8.5rem] truncate sm:inline">
+            {themeMeta.label}
+          </span>
+          <span className="flex items-center gap-1" aria-hidden="true">
+            {themeMeta.swatches.slice(0, 3).map((hex, index) => (
+              <span
+                key={`${hex}-${index}`}
+                className="h-2.5 w-2.5 rounded-full ring-1 ring-black/15 dark:ring-white/20"
+                style={{ backgroundColor: hex }}
+              />
+            ))}
+          </span>
         </button>
       </div>
     </header>
@@ -288,7 +297,7 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
           </label>
 
           {semNum === 1 ? (
-            <div className="flex h-11 w-full items-center rounded-lg border border-dashed border-border bg-muted/30 px-3 text-sm text-muted-foreground dark:border-[#31445c] dark:bg-[#131a24]/60">
+            <div className="flex h-11 w-full items-center rounded-lg border border-dashed border-border bg-muted/30 px-3 text-sm text-muted-foreground dark:bg-field/60">
               Starting semester (N/A)
             </div>
           ) : (
@@ -300,7 +309,7 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
               disabled={!selectedSemester}
               value={currentCgpa}
               onChange={onCurrentCgpaChange}
-              className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground transition-colors focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#31445c] dark:bg-[#131a24] dark:hover:border-[#496588]"
+              className="h-11 w-full rounded-lg border border-input bg-field px-3 text-sm font-medium text-foreground transition-colors hover:border-field-hover focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
             />
           )}
           <span className="text-xs text-muted-foreground">
@@ -331,7 +340,7 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
             disabled={!selectedSemester}
             value={targetCgpa}
             onChange={onTargetCgpaChange}
-            className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground transition-colors focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#31445c] dark:bg-[#131a24] dark:hover:border-[#496588]"
+            className="h-11 w-full rounded-lg border border-input bg-field px-3 text-sm font-medium text-foreground transition-colors hover:border-field-hover focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
           />
           <span className="text-xs text-muted-foreground">
             {selectedSemester
@@ -343,13 +352,13 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
 
       {/* ── Target CGPA Slider ── */}
       {selectedSemester && (
-        <div className="rounded-lg border border-border bg-muted/30 p-4 sm:p-5 dark:border-[#31445c] dark:bg-[#1b2636]">
+        <div className="rounded-lg border border-border bg-muted/30 p-4 sm:p-5 dark:bg-well">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2.5 text-sm font-semibold">
             <span className="flex items-center gap-2 text-foreground">
               <Sliders className="h-4 w-4 text-primary" aria-hidden="true" />
               Adjust Target CGPA
             </span>
-            <span className="rounded border border-border bg-background px-2.5 py-0.5 text-sm font-bold text-foreground dark:border-[#31445c] dark:bg-[#131a24]">
+            <span className="rounded border border-border bg-field px-2.5 py-0.5 text-sm font-bold text-foreground">
               {targetCgpa && !isNaN(parseFloat(targetCgpa))
                 ? `${parseFloat(targetCgpa).toFixed(2)} CGPA`
                 : 'Slide or type'}
@@ -370,7 +379,7 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
                   : 7.5
               }
               onChange={onSliderSnapChange}
-              className="h-2.5 w-full cursor-pointer appearance-none rounded-lg bg-muted accent-primary dark:bg-[#131a24]"
+              className="h-2.5 w-full cursor-pointer appearance-none rounded-lg bg-muted accent-primary dark:bg-field"
             />
             <datalist id="target-slider-ticks">
               {SNAP_POINTS.map((pt) => (
@@ -413,8 +422,8 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
               role="status"
               className={`flex flex-col justify-between gap-4 rounded-lg border p-4 transition-colors sm:p-5 md:flex-row md:items-center ${
                 isUnachievable
-                  ? 'border-destructive/40 bg-destructive/10 text-foreground dark:border-[#d46a84]/40 dark:bg-[#d46a84]/10'
-                  : 'border-primary/30 bg-primary/5 text-foreground dark:border-[#7aa6e0]/35 dark:bg-[#7aa6e0]/10'
+                  ? 'border-tone-bad/40 bg-tone-bad/10 text-foreground'
+                  : 'border-primary/35 bg-primary/8 text-foreground'
               }`}
             >
               <div className="flex items-start gap-3 text-left">
@@ -440,7 +449,7 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
                       className={`rounded px-2 py-0.5 text-xs font-bold ${
                         isUnachievable
                           ? 'bg-destructive text-white'
-                          : 'bg-emerald-600/15 text-emerald-700 dark:bg-[#81b29a]/15 dark:text-[#98c9b0]'
+                          : 'bg-tone-good/15 text-tone-good'
                       }`}
                     >
                       {isUnachievable ? 'Exceeds 10.0' : 'Achievable'}
@@ -452,7 +461,7 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-3.5 rounded-lg border border-border bg-card px-4 py-2.5 dark:border-[#31445c] dark:bg-[#131a24]">
+              <div className="flex shrink-0 items-center gap-3.5 rounded-lg border border-border bg-card px-4 py-2.5 dark:bg-field">
                 <div className="text-left">
                   <div className="text-xs font-semibold text-muted-foreground uppercase">
                     Target SGPA
@@ -484,8 +493,8 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
 
       {/* Guided Setup Message if stream not chosen */}
       {!isFirstYear && !hasSelectedStream && (
-        <div className="flex items-center gap-3.5 rounded-lg border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground sm:p-5 dark:border-[#31445c] dark:bg-[#131a24]/60">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground dark:bg-[#212e3f]">
+        <div className="flex items-center gap-3.5 rounded-lg border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground sm:p-5 dark:bg-field/60">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground dark:bg-card">
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </div>
           <div>
@@ -581,8 +590,14 @@ const App = () => {
     () => localStorage.getItem(STORAGE_KEYS.TARGET_CGPA) || '',
   );
   const [showSupport, setShowSupport] = useState(false);
+  const [showThemePicker, setShowThemePicker] = useState(false);
   const [copied, setCopied] = useState(false);
-  const { theme, toggleTheme } = useTheme();
+  const { themeMeta } = useTheme();
+  const handleOpenThemePicker = useCallback(() => setShowThemePicker(true), []);
+  const handleCloseThemePicker = useCallback(
+    () => setShowThemePicker(false),
+    [],
+  );
 
   const semNum = selectedSemester ? Number(selectedSemester) : null;
   const isFirstYear = semNum !== null && semNum <= 2;
@@ -939,15 +954,15 @@ const App = () => {
         <AppHeader
           showReset={showReset}
           onReset={handleReset}
-          theme={theme}
-          onToggleTheme={toggleTheme}
+          themeMeta={themeMeta}
+          onOpenThemePicker={handleOpenThemePicker}
         />
 
         {/* ── Main Workspace Grid ── */}
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_390px] xl:grid-cols-[minmax(0,1fr)_440px] 2xl:grid-cols-[minmax(0,1fr)_470px]">
           {/* Left Column: Setup & Subject Marks Strategy Form */}
           <div className="flex min-w-0 flex-col gap-6">
-            <Card className="@container/panel flex w-full flex-col gap-6 overflow-visible rounded-xl border border-border bg-card p-5 ring-0 shadow-xs sm:p-7 dark:border-[#31445c] dark:shadow-none">
+            <Card className="@container/panel flex w-full flex-col gap-6 overflow-visible rounded-xl border border-border bg-card p-5 ring-0 shadow-xs sm:p-7 dark:shadow-none">
               <AcademicSetupPanel
                 selectedSemester={selectedSemester}
                 selectedCycle={selectedCycle}
@@ -1047,7 +1062,7 @@ const App = () => {
               </p>
             </div>
 
-            <div className="flex w-full flex-col items-center gap-3 rounded-lg border border-border bg-muted/30 p-4 dark:border-[#31445c] dark:bg-[#131a24]">
+            <div className="flex w-full flex-col items-center gap-3 rounded-lg border border-border bg-muted/30 p-4 dark:bg-field">
               <div className="rounded-lg border border-border bg-white p-2">
                 <img
                   src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
@@ -1064,7 +1079,7 @@ const App = () => {
               </p>
             </div>
 
-            <div className="flex w-full items-center justify-between rounded-lg border border-border bg-background p-3 dark:border-[#31445c] dark:bg-[#131a24]">
+            <div className="flex w-full items-center justify-between rounded-lg border border-border bg-field p-3">
               <div className="flex min-w-0 flex-col pr-2">
                 <span className="text-xs font-medium text-muted-foreground">
                   UPI ID
@@ -1089,6 +1104,11 @@ const App = () => {
           </div>
         </div>
       )}
+
+      <ThemePickerModal
+        open={showThemePicker}
+        onClose={handleCloseThemePicker}
+      />
 
       <Analytics />
       <SpeedInsights />
