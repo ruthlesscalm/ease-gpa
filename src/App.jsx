@@ -91,7 +91,7 @@ const AppHeader = memo(function AppHeader({
   return (
     <header className="flex w-full items-center justify-between gap-3 border-b border-border pb-4">
       <div className="flex min-w-0 items-center gap-3.5">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/60 text-primary sm:h-12 sm:w-12 dark:bg-card">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/60 text-primary sm:h-12 sm:w-12 dark:border-[#31445c] dark:bg-[#131a24]">
           <GraduationCap className="h-6 w-6" aria-hidden="true" />
         </div>
         <div className="min-w-0">
@@ -269,10 +269,12 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
           )}
           <span className="text-xs text-muted-foreground">
             {isFirstYear
-              ? 'Physics or Chemistry'
-              : isHigherSem
-                ? 'Engineering discipline'
-                : 'Requires semester selection'}
+              ? 'Syllabus update in progress'
+              : semNum === 3
+                ? 'CSE & CST live · others updating'
+                : isHigherSem
+                  ? 'Updates coming soon'
+                  : 'Requires semester selection'}
           </span>
         </div>
 
@@ -286,7 +288,7 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
           </label>
 
           {semNum === 1 ? (
-            <div className="flex h-11 w-full items-center rounded-lg border border-dashed border-border bg-muted/30 px-3 text-sm text-muted-foreground dark:bg-background/40">
+            <div className="flex h-11 w-full items-center rounded-lg border border-dashed border-border bg-muted/30 px-3 text-sm text-muted-foreground dark:border-[#31445c] dark:bg-[#131a24]/60">
               Starting semester (N/A)
             </div>
           ) : (
@@ -298,7 +300,7 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
               disabled={!selectedSemester}
               value={currentCgpa}
               onChange={onCurrentCgpaChange}
-              className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground transition-colors focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 dark:bg-background/75 dark:hover:border-foreground/20"
+              className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground transition-colors focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#31445c] dark:bg-[#131a24] dark:hover:border-[#496588]"
             />
           )}
           <span className="text-xs text-muted-foreground">
@@ -329,7 +331,7 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
             disabled={!selectedSemester}
             value={targetCgpa}
             onChange={onTargetCgpaChange}
-            className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground transition-colors focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 dark:bg-background/75 dark:hover:border-foreground/20"
+            className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground transition-colors focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#31445c] dark:bg-[#131a24] dark:hover:border-[#496588]"
           />
           <span className="text-xs text-muted-foreground">
             {selectedSemester
@@ -341,13 +343,13 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
 
       {/* ── Target CGPA Slider ── */}
       {selectedSemester && (
-        <div className="rounded-lg border border-border bg-muted/30 p-4 sm:p-5 dark:bg-background/50">
+        <div className="rounded-lg border border-border bg-muted/30 p-4 sm:p-5 dark:border-[#31445c] dark:bg-[#1b2636]">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2.5 text-sm font-semibold">
             <span className="flex items-center gap-2 text-foreground">
               <Sliders className="h-4 w-4 text-primary" aria-hidden="true" />
               Adjust Target CGPA
             </span>
-            <span className="rounded border border-border bg-background px-2.5 py-0.5 text-sm font-bold text-foreground dark:bg-card">
+            <span className="rounded border border-border bg-background px-2.5 py-0.5 text-sm font-bold text-foreground dark:border-[#31445c] dark:bg-[#131a24]">
               {targetCgpa && !isNaN(parseFloat(targetCgpa))
                 ? `${parseFloat(targetCgpa).toFixed(2)} CGPA`
                 : 'Slide or type'}
@@ -368,7 +370,7 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
                   : 7.5
               }
               onChange={onSliderSnapChange}
-              className="h-2.5 w-full cursor-pointer appearance-none rounded-lg bg-muted accent-primary dark:bg-white/10"
+              className="h-2.5 w-full cursor-pointer appearance-none rounded-lg bg-muted accent-primary dark:bg-[#131a24]"
             />
             <datalist id="target-slider-ticks">
               {SNAP_POINTS.map((pt) => (
@@ -411,8 +413,8 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
               role="status"
               className={`flex flex-col justify-between gap-4 rounded-lg border p-4 transition-colors sm:p-5 md:flex-row md:items-center ${
                 isUnachievable
-                  ? 'border-destructive/40 bg-destructive/10 text-foreground'
-                  : 'border-primary/30 bg-primary/5 text-foreground dark:border-primary/30 dark:bg-primary/10'
+                  ? 'border-destructive/40 bg-destructive/10 text-foreground dark:border-[#d46a84]/40 dark:bg-[#d46a84]/10'
+                  : 'border-primary/30 bg-primary/5 text-foreground dark:border-[#7aa6e0]/35 dark:bg-[#7aa6e0]/10'
               }`}
             >
               <div className="flex items-start gap-3 text-left">
@@ -438,7 +440,7 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
                       className={`rounded px-2 py-0.5 text-xs font-bold ${
                         isUnachievable
                           ? 'bg-destructive text-white'
-                          : 'bg-emerald-600/15 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                          : 'bg-emerald-600/15 text-emerald-700 dark:bg-[#81b29a]/15 dark:text-[#98c9b0]'
                       }`}
                     >
                       {isUnachievable ? 'Exceeds 10.0' : 'Achievable'}
@@ -450,7 +452,7 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-3.5 rounded-lg border border-border bg-card px-4 py-2.5 dark:bg-background/75">
+              <div className="flex shrink-0 items-center gap-3.5 rounded-lg border border-border bg-card px-4 py-2.5 dark:border-[#31445c] dark:bg-[#131a24]">
                 <div className="text-left">
                   <div className="text-xs font-semibold text-muted-foreground uppercase">
                     Target SGPA
@@ -481,23 +483,21 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
         })()}
 
       {/* Guided Setup Message if stream not chosen */}
-      {!hasSelectedStream && (
-        <div className="flex items-center gap-3.5 rounded-lg border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground sm:p-5 dark:bg-background/40">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
+      {!isFirstYear && !hasSelectedStream && (
+        <div className="flex items-center gap-3.5 rounded-lg border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground sm:p-5 dark:border-[#31445c] dark:bg-[#131a24]/60">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground dark:bg-[#212e3f]">
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </div>
           <div>
             <span className="font-semibold text-foreground">
               {!selectedSemester
                 ? 'Select your semester above to begin.'
-                : isFirstYear && !selectedCycle
-                  ? 'Select your cycle (Physics or Chemistry) to load the subject curriculum.'
-                  : isHigherSem && !selectedBranch
-                    ? 'Select your engineering branch to load the subject curriculum.'
-                    : 'Complete configuration above to view course strategy.'}
+                : isHigherSem && !selectedBranch
+                  ? 'Select your engineering branch above.'
+                  : 'Complete configuration above to view course strategy.'}
             </span>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Course internal weights (MSE/CIA/CAT) and exam targets will load automatically.
+              Live now: <span className="font-semibold text-primary">3rd Semester — CSE &amp; CST</span>. 1st Year, AI &amp; ML, and Cyber Security are being updated for the new syllabus.
             </p>
           </div>
         </div>
@@ -947,7 +947,7 @@ const App = () => {
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_390px] xl:grid-cols-[minmax(0,1fr)_440px] 2xl:grid-cols-[minmax(0,1fr)_470px]">
           {/* Left Column: Setup & Subject Marks Strategy Form */}
           <div className="flex min-w-0 flex-col gap-6">
-            <Card className="@container/panel flex w-full flex-col gap-6 overflow-visible rounded-xl border border-border bg-card p-5 ring-0 shadow-xs sm:p-7 dark:shadow-none">
+            <Card className="@container/panel flex w-full flex-col gap-6 overflow-visible rounded-xl border border-border bg-card p-5 ring-0 shadow-xs sm:p-7 dark:border-[#31445c] dark:shadow-none">
               <AcademicSetupPanel
                 selectedSemester={selectedSemester}
                 selectedCycle={selectedCycle}
@@ -968,20 +968,18 @@ const App = () => {
                 onSetTargetCgpa={setTargetCgpa}
               />
 
-              {isFirstYear &&
-                (selectedCycle === 'physics' ||
-                  selectedCycle === 'chemistry') && (
-                  <FirstYear
-                    selectedCycle={selectedCycle}
-                    selectedSemester={selectedSemester}
-                    subjects={activeSubjects}
-                    results={calcData.results}
-                    hasAnyMarks={calcData.hasAnyMarks}
-                    marks={marks}
-                    handleInputChange={handleInputChange}
-                    onTargetChange={handleTargetGradeChange}
-                  />
-                )}
+              {isFirstYear && (
+                <FirstYear
+                  selectedCycle={selectedCycle}
+                  selectedSemester={selectedSemester}
+                  subjects={activeSubjects}
+                  results={calcData.results}
+                  hasAnyMarks={calcData.hasAnyMarks}
+                  marks={marks}
+                  handleInputChange={handleInputChange}
+                  onTargetChange={handleTargetGradeChange}
+                />
+              )}
 
               {isHigherSem && selectedBranch && (
                 <SecondYear
@@ -1049,7 +1047,7 @@ const App = () => {
               </p>
             </div>
 
-            <div className="flex w-full flex-col items-center gap-3 rounded-lg border border-border bg-muted/30 p-4">
+            <div className="flex w-full flex-col items-center gap-3 rounded-lg border border-border bg-muted/30 p-4 dark:border-[#31445c] dark:bg-[#131a24]">
               <div className="rounded-lg border border-border bg-white p-2">
                 <img
                   src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
@@ -1066,7 +1064,7 @@ const App = () => {
               </p>
             </div>
 
-            <div className="flex w-full items-center justify-between rounded-lg border border-border bg-background p-3">
+            <div className="flex w-full items-center justify-between rounded-lg border border-border bg-background p-3 dark:border-[#31445c] dark:bg-[#131a24]">
               <div className="flex min-w-0 flex-col pr-2">
                 <span className="text-xs font-medium text-muted-foreground">
                   UPI ID

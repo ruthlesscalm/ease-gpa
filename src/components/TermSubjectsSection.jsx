@@ -23,14 +23,14 @@ const DEFAULT_FIELD = { value: '', isInvalid: false };
 const MODULE_INDICES = [1, 2, 3, 4, 5];
 
 const GRADE_COLORS = {
-  O: 'border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:border-emerald-500/30 dark:text-emerald-300',
-  'A+': 'border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:border-emerald-500/30 dark:text-emerald-300',
-  A: 'border-primary/30 bg-primary/10 text-primary dark:border-primary/35 dark:text-primary',
-  'B+': 'border-primary/30 bg-primary/10 text-primary dark:border-primary/35 dark:text-primary',
-  B: 'border-amber-600/30 bg-amber-500/10 text-amber-700 dark:border-amber-500/30 dark:text-amber-300',
-  C: 'border-amber-600/30 bg-amber-500/10 text-amber-700 dark:border-amber-500/30 dark:text-amber-300',
-  P: 'border-slate-500/30 bg-slate-500/10 text-slate-700 dark:border-slate-400/25 dark:text-slate-300',
-  F: 'border-destructive/30 bg-destructive/10 text-destructive',
+  O: 'border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:border-[#81b29a]/40 dark:bg-[#81b29a]/12 dark:text-[#98c9b0]',
+  'A+': 'border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:border-[#81b29a]/40 dark:bg-[#81b29a]/12 dark:text-[#98c9b0]',
+  A: 'border-primary/30 bg-primary/10 text-primary dark:border-[#7aa6e0]/40 dark:bg-[#7aa6e0]/12 dark:text-[#8bb5ea]',
+  'B+': 'border-primary/30 bg-primary/10 text-primary dark:border-[#63cdcf]/35 dark:bg-[#63cdcf]/10 dark:text-[#63cdcf]',
+  B: 'border-amber-600/30 bg-amber-500/10 text-amber-700 dark:border-[#dbc074]/35 dark:bg-[#dbc074]/12 dark:text-[#dbc074]',
+  C: 'border-amber-600/30 bg-amber-500/10 text-amber-700 dark:border-[#f4a261]/35 dark:bg-[#f4a261]/12 dark:text-[#f4a261]',
+  P: 'border-slate-500/30 bg-slate-500/10 text-slate-700 dark:border-[#8a9bb2]/30 dark:bg-[#8a9bb2]/10 dark:text-[#aeafb0]',
+  F: 'border-destructive/30 bg-destructive/10 text-destructive dark:border-[#d46a84]/40 dark:bg-[#d46a84]/12 dark:text-[#e08298]',
 };
 
 function ModuleBreakdown({
@@ -46,11 +46,11 @@ function ModuleBreakdown({
 
   return (
     <>
-      <div className="flex items-center justify-between rounded-lg border border-amber-600/20 bg-amber-500/10 px-3 py-2 text-xs sm:text-[0.8125rem] dark:border-amber-500/25">
-        <span className="font-medium text-amber-800 dark:text-amber-300">
+      <div className="flex items-center justify-between rounded-lg border border-amber-600/20 bg-amber-500/10 px-3 py-2 text-xs sm:text-[0.8125rem] dark:border-[#dbc074]/30 dark:bg-[#dbc074]/10">
+        <span className="font-medium text-amber-800 dark:text-[#dbc074]">
           Min. Modules to Study
         </span>
-        <span className="font-bold text-amber-800 dark:text-amber-300">
+        <span className="font-bold text-amber-800 dark:text-[#dbc074]">
           {minModules}{' '}
           <span className="font-normal opacity-75">of {numModules}</span>
         </span>
@@ -65,9 +65,9 @@ function ModuleBreakdown({
               className={`flex flex-col items-center justify-center rounded-lg border px-1 py-2 text-center ${
                 isNeeded
                   ? isMSECovered
-                    ? 'border-primary/40 bg-primary/10 dark:border-primary/45 dark:bg-primary/12'
-                    : 'border-border bg-muted/40 dark:bg-background/50'
-                  : 'border-border/40 bg-muted/20 opacity-50 dark:bg-background/25'
+                    ? 'border-primary/40 bg-primary/10 dark:border-[#7aa6e0]/45 dark:bg-[#7aa6e0]/12'
+                    : 'border-border bg-muted/40 dark:border-[#31445c] dark:bg-[#131a24]/70'
+                  : 'border-border/40 bg-muted/20 opacity-50 dark:border-[#31445c]/50 dark:bg-[#131a24]/35'
               }`}
             >
               <span
@@ -151,10 +151,10 @@ const SubjectItem = memo(function SubjectItem({
   return (
     <Item
       variant="outline"
-      className="@container/card rounded-xl border-border/80 bg-card p-4 transition-colors duration-150 [contain:layout_style] hover:border-primary/30 sm:p-5 dark:border-border dark:bg-white/[0.02] dark:hover:border-primary/40"
+      className="@container/card rounded-xl border-border/80 bg-card p-4 transition-colors duration-150 [contain:layout_style] hover:border-primary/30 sm:p-5 dark:border-[#31445c] dark:bg-[#1b2636] dark:hover:border-[#7aa6e0]/50"
     >
       {/* ── Compact Header ── */}
-      <div className="flex w-full items-center justify-between gap-2.5 border-b border-border/50 pb-3 dark:border-border/70">
+      <div className="flex w-full items-center justify-between gap-2.5 border-b border-border/50 pb-3 dark:border-[#31445c]/80">
         <div className="flex min-w-0 items-baseline gap-2">
           <span className="shrink-0 text-base font-bold tracking-wide text-primary">
             {subject.alias}
@@ -166,7 +166,7 @@ const SubjectItem = memo(function SubjectItem({
             {subject.name}
           </span>
         </div>
-        <span className="shrink-0 rounded-full bg-muted/80 px-2.5 py-0.5 text-xs font-semibold text-muted-foreground dark:bg-muted">
+        <span className="shrink-0 rounded-full bg-muted/80 px-2.5 py-0.5 text-xs font-semibold text-muted-foreground dark:border dark:border-[#31445c] dark:bg-[#131a24]">
           {subject.credits} cr
         </span>
       </div>
@@ -192,8 +192,8 @@ const SubjectItem = memo(function SubjectItem({
                   key={m.id}
                   className={`flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors sm:justify-start ${
                     activeMethod === m.id
-                      ? 'border-primary/50 bg-primary/10 dark:border-primary/60 dark:bg-primary/15'
-                      : 'border-input bg-background hover:bg-muted/40 dark:bg-background/60 dark:hover:bg-background/90'
+                      ? 'border-primary/50 bg-primary/10 dark:border-[#7aa6e0]/60 dark:bg-[#7aa6e0]/15'
+                      : 'border-input bg-background hover:bg-muted/40 dark:border-[#31445c] dark:bg-[#131a24] dark:hover:border-[#496588]'
                   }`}
                 >
                   <input
@@ -562,15 +562,15 @@ const ExamSubjectResult = memo(function ExamSubjectResult({
   const maxInternal = 60;
 
   return (
-    <div className="rounded-xl border border-border/80 bg-card p-4 transition-colors duration-150 [contain:layout_style] sm:p-5 dark:border-border dark:bg-white/[0.02]">
+    <div className="rounded-xl border border-border/80 bg-card p-4 transition-colors duration-150 [contain:layout_style] sm:p-5 dark:border-[#31445c] dark:bg-[#1b2636]">
       {/* Header */}
       <div className="mb-3.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-xs font-bold text-primary dark:bg-primary/15">
+          <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-xs font-bold text-primary dark:bg-[#7aa6e0]/15">
             {subject.alias.slice(0, 2)}
           </span>
           <span className="text-base font-semibold">{subject.alias}</span>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+          <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground dark:border dark:border-[#31445c] dark:bg-[#131a24]">
             {subject.credits} cr
           </span>
         </div>
@@ -583,7 +583,7 @@ const ExamSubjectResult = memo(function ExamSubjectResult({
       </div>
 
       {/* Internal marks */}
-      <div className="mb-3.5 flex items-center justify-between rounded-lg bg-muted/60 px-3.5 py-2.5 dark:border dark:border-border/60 dark:bg-background/60">
+      <div className="mb-3.5 flex items-center justify-between rounded-lg bg-muted/60 px-3.5 py-2.5 dark:border dark:border-[#31445c]/70 dark:bg-[#131a24]/80">
         <span className="text-sm text-muted-foreground">Internal Marks</span>
         <span className="text-base font-semibold">
           {Math.round(internal * 100) / 100}{' '}
@@ -622,19 +622,19 @@ const ExamSubjectResult = memo(function ExamSubjectResult({
       {targetGrade && sseInfo && (
         <div className="space-y-2.5">
           {sseInfo.alreadyAchieved ? (
-            <div className="flex items-center gap-2 rounded-lg bg-emerald-500/10 px-3.5 py-2.5 text-sm text-emerald-600 dark:text-emerald-400">
+            <div className="flex items-center gap-2 rounded-lg bg-emerald-500/10 px-3.5 py-2.5 text-sm text-emerald-600 dark:bg-[#81b29a]/12 dark:text-[#98c9b0]">
               <CheckCircle className="h-4 w-4 shrink-0" />
               Already achieved — no SSE marks needed!
             </div>
           ) : !sseInfo.isPossible ? (
-            <div className="flex items-center gap-2 rounded-lg bg-red-500/10 px-3.5 py-2.5 text-sm text-red-600 dark:text-red-400">
+            <div className="flex items-center gap-2 rounded-lg bg-red-500/10 px-3.5 py-2.5 text-sm text-red-600 dark:bg-[#d46a84]/12 dark:text-[#e08298]">
               <XCircle className="h-4 w-4 shrink-0" />
               Not possible with current internal marks
             </div>
           ) : (
             <>
               <div className="grid grid-cols-3 gap-2">
-                <div className="rounded-lg bg-muted/50 px-2.5 py-2.5 text-center dark:bg-background/50">
+                <div className="rounded-lg bg-muted/50 px-2.5 py-2.5 text-center dark:border dark:border-[#31445c]/60 dark:bg-[#131a24]/75">
                   <div className="text-xs text-muted-foreground">
                     Scaled down
                   </div>
@@ -645,7 +645,7 @@ const ExamSubjectResult = memo(function ExamSubjectResult({
                     </span>
                   </div>
                 </div>
-                <div className="rounded-lg bg-muted/50 px-2.5 py-2.5 text-center dark:bg-background/50">
+                <div className="rounded-lg bg-muted/50 px-2.5 py-2.5 text-center dark:border dark:border-[#31445c]/60 dark:bg-[#131a24]/75">
                   <div className="text-xs text-muted-foreground">
                     Target Marks
                   </div>
@@ -656,7 +656,7 @@ const ExamSubjectResult = memo(function ExamSubjectResult({
                     </span>
                   </div>
                 </div>
-                <div className="rounded-lg bg-primary/10 px-2.5 py-2.5 text-center dark:bg-primary/15">
+                <div className="rounded-lg bg-primary/10 px-2.5 py-2.5 text-center dark:border dark:border-[#7aa6e0]/35 dark:bg-[#7aa6e0]/12">
                   <div className="text-xs text-muted-foreground">
                     Per Module
                   </div>
@@ -691,9 +691,9 @@ const NonExamSubjectResult = memo(function NonExamSubjectResult({
   gradePoints,
 }) {
   return (
-    <div className="flex items-center justify-between rounded-xl border border-border/80 bg-card px-4 py-3.5 [contain:layout_style] dark:border-border dark:bg-white/[0.02]">
+    <div className="flex items-center justify-between rounded-xl border border-border/80 bg-card px-4 py-3.5 [contain:layout_style] dark:border-[#31445c] dark:bg-[#1b2636]">
       <div className="flex items-center gap-2.5">
-        <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-muted text-xs font-bold text-muted-foreground">
+        <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-muted text-xs font-bold text-muted-foreground dark:bg-[#131a24]">
           {subject.alias.slice(0, 2)}
         </span>
         <span className="text-base font-medium">{subject.alias}</span>

@@ -104,7 +104,11 @@ export function checkCredits(subObj) {
   }
 }
 
+// Paused while updating for the new 1st-year syllabus so outdated weights don't mislead students.
+export const FIRST_YEAR_SYLLABUS_PAUSED = true;
+
 export function getFirstYearSubjects(cycle, semester) {
+  if (FIRST_YEAR_SYLLABUS_PAUSED) return null;
   if (cycle !== 'physics' && cycle !== 'chemistry') return null;
   const cmnSub = commonSubjects[Number(semester) - 1];
   if (!cmnSub) return null;
