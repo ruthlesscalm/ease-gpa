@@ -5,7 +5,7 @@ import {
   getFirstYearSubjects,
   getFirstYearSplitOverrides,
 } from '@/components/firstYearData';
-import { branches, getSubjects } from '@/components/secondyear/data';
+import { branches, getAvailableBranches, getSubjects } from '@/components/secondyear/data';
 import { computeTermSummary } from '@/lib/grading';
 import { Card } from '@/components/ui/card';
 import {
@@ -42,6 +42,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Sliders,
+  Database,
 } from 'lucide-react';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
@@ -186,6 +187,16 @@ const AppHeader = memo(function AppHeader({
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
         {showDemo && <DemoMenu onApply={onApplyDemo} />}
+        {showDemo && (
+          <a
+            href="/dev/subjects"
+            aria-label="Open dev subject editor"
+            title="Dev subject editor"
+            className="flex h-9.5 w-9.5 cursor-pointer items-center justify-center rounded-lg border border-primary/40 bg-primary/10 text-primary transition-colors hover:bg-primary/20 focus-visible:ring-2 focus-visible:ring-primary sm:h-11 sm:w-11"
+          >
+            <Database className="h-4.5 w-4.5" aria-hidden="true" />
+          </a>
+        )}
 
         {showReset && (
           <button
@@ -371,13 +382,17 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
             </Select>
           )}
           <span className="text-xs text-muted-foreground">
-            {isFirstYear
-              ? 'Syllabus update in progress'
-              : semNum === 3
-                ? 'CSE & CST live · others updating'
-                : isHigherSem
-                  ? 'Updates coming soon'
-                  : 'Requires semester selection'}
+            {(() => {
+              if (isFirstYear) return 'Syllabus update in progress';
+              if (!isHigherSem) return 'Requires semester selection';
+              const available = getAvailableBranches(String(semNum));
+              if (available.length === 0) return 'Updates coming soon';
+              const labels = available.map((b) => b.label).join(', ');
+              const remaining = branches.length - available.length;
+              return remaining > 0
+                ? `${labels} live · others updating`
+                : `${labels} live`;
+            })()}
           </span>
         </div>
 
