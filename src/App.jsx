@@ -137,26 +137,26 @@ function getPopupBlocker({
   supportNeverAuto,
   isSupportOpen,
   showThemePicker,
+  showTutorial,
+  showResetConfirm,
   alreadyShownToday,
 }) {
   if (!allResultsComplete) return 'incomplete';
   if (supportNeverAuto) return 'opted-out';
   if (isSupportOpen) return 'open';
   if (showThemePicker) return 'theme-picker';
+  if (showTutorial) return 'tutorial';
+  if (showResetConfirm) return 'reset-confirm';
   if (alreadyShownToday) return 'shown-today';
   return null;
 }
 
 const AppHeader = memo(function AppHeader({
   showReset,
-<<<<<<< HEAD
-  onReset,
   showDemo,
   onApplyDemo,
-=======
   onRequestReset,
   onOpenTutorial,
->>>>>>> 9f83398eefaff2a8ec60d914afe9546a99a2a648
   themeMeta,
   onOpenThemePicker,
 }) {
@@ -184,13 +184,9 @@ const AppHeader = memo(function AppHeader({
         </div>
       </div>
 
-<<<<<<< HEAD
-      <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
         {showDemo && <DemoMenu onApply={onApplyDemo} />}
 
-=======
-      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
->>>>>>> 9f83398eefaff2a8ec60d914afe9546a99a2a648
         {showReset && (
           <button
             id="reset-all"
@@ -972,7 +968,6 @@ const App = () => {
     keysToRemove.forEach((key) => localStorage.removeItem(key));
   }, []);
 
-<<<<<<< HEAD
   // Dev-only helper: load a full scenario and reset the popup guards so the
   // auto support dialog can be exercised repeatedly without waiting a day.
   const applyDemoScenario = useCallback(
@@ -1003,12 +998,11 @@ const App = () => {
     },
     [flushTermStorage],
   );
-=======
+
   const handleConfirmReset = useCallback(() => {
     handleReset();
     setShowResetConfirm(false);
   }, [handleReset]);
->>>>>>> 9f83398eefaff2a8ec60d914afe9546a99a2a648
 
   const handleInputChange = useCallback((value, field, alias, max) => {
     const isMetaField = field === 'method' || field === 'mseScale';
@@ -1180,27 +1174,16 @@ const App = () => {
 
   // Open Support dialog automatically 10s after all marks and subject target grades are completed, max once/day unless opted out
   useEffect(() => {
-<<<<<<< HEAD
     const blocker = getPopupBlocker({
       allResultsComplete: calcData.allResultsComplete,
       supportNeverAuto,
       isSupportOpen,
       showThemePicker,
+      showTutorial,
+      showResetConfirm,
       alreadyShownToday:
         readStorageFlag(STORAGE_KEYS.SUPPORT_LAST_SHOWN) === getTodayDateKey(),
     });
-=======
-    if (
-      !calcData.allResultsComplete ||
-      supportNeverAuto ||
-      isSupportOpen ||
-      showThemePicker ||
-      showTutorial ||
-      showResetConfirm
-    ) {
-      return;
-    }
->>>>>>> 9f83398eefaff2a8ec60d914afe9546a99a2a648
 
     if (blocker) {
       popupDeadlineRef.current = null;
@@ -1243,6 +1226,8 @@ const App = () => {
     supportNeverAuto,
     isSupportOpen,
     showThemePicker,
+    showTutorial,
+    showResetConfirm,
     alreadyShownToday:
       readStorageFlag(STORAGE_KEYS.SUPPORT_LAST_SHOWN) === getTodayDateKey(),
   });
@@ -1260,14 +1245,10 @@ const App = () => {
       >
         <AppHeader
           showReset={showReset}
-<<<<<<< HEAD
-          onReset={handleReset}
           showDemo={import.meta.env.DEV}
           onApplyDemo={applyDemoScenario}
-=======
           onRequestReset={handleRequestReset}
           onOpenTutorial={handleOpenTutorial}
->>>>>>> 9f83398eefaff2a8ec60d914afe9546a99a2a648
           themeMeta={themeMeta}
           onOpenThemePicker={handleOpenThemePicker}
         />
@@ -1442,7 +1423,6 @@ const App = () => {
         onClose={handleCloseThemePicker}
       />
 
-<<<<<<< HEAD
       {import.meta.env.DEV && (
         <DevPopupIndicator
           blocker={popupBlocker}
@@ -1451,7 +1431,8 @@ const App = () => {
           detail={popupDetail}
           isAuto={isAutoSupport}
         />
-=======
+      )}
+
       <TutorialModal open={showTutorial} onClose={handleCloseTutorial} />
 
       {/* ── Reset Confirmation Dialog ── */}
@@ -1503,7 +1484,6 @@ const App = () => {
             </div>
           </div>
         </div>
->>>>>>> 9f83398eefaff2a8ec60d914afe9546a99a2a648
       )}
 
       <Analytics />

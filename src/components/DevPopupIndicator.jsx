@@ -6,6 +6,8 @@ const BLOCKER_INFO = {
   'opted-out': { label: 'Blocked · opted out', Icon: Ban },
   open: { label: 'Popup is open', Icon: CircleCheck },
   'theme-picker': { label: 'Paused · theme picker open', Icon: Timer },
+  tutorial: { label: 'Paused · quick guide open', Icon: Timer },
+  'reset-confirm': { label: 'Paused · reset confirmation open', Icon: Timer },
   'shown-today': { label: 'Blocked · already shown today', Icon: Ban },
 };
 
