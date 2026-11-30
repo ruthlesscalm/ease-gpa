@@ -9,6 +9,7 @@ import {
 import {
   THEMES,
   THEME_MAP,
+  DEFAULT_THEME_ID,
   resolveThemeId,
   applyThemeToDocument,
 } from '@/lib/themes';
@@ -21,7 +22,7 @@ function getInitialTheme() {
   if (typeof window !== 'undefined') {
     return resolveThemeId(localStorage.getItem(STORAGE_KEY));
   }
-  return 'academic-light';
+  return DEFAULT_THEME_ID;
 }
 
 export function ThemeProvider({ children }) {
@@ -48,7 +49,7 @@ export function ThemeProvider({ children }) {
     applyThemeToDocument(theme);
   }, [theme]);
 
-  const themeMeta = THEME_MAP[theme] || THEME_MAP['academic-light'];
+  const themeMeta = THEME_MAP[theme] || THEME_MAP[DEFAULT_THEME_ID];
 
   const value = useMemo(
     () => ({
