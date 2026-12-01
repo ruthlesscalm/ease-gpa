@@ -31,7 +31,7 @@ const SPOTLIGHT_STEPS = [
     pad: 8,
     title: '2. Enter Internal Marks',
     description:
-      'Add MSE & CIA marks per course—or switch any subject card to Combined (out of 60) if faculty gave one total.',
+      'Add MSE & CIA marks per course. Type sums like 9+5+8+8 and the total is calculated for you—or switch a subject card to Combined (out of 60) if faculty gave one total.',
     icon: ClipboardList,
     accentClass: 'border-tone-info/30 bg-tone-info/12 text-tone-info',
   },

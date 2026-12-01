@@ -16,6 +16,7 @@ import {
   GRADE_TABLE,
   getSubjectSplitConfig,
   isMarkInvalid,
+  parseMarkInput,
 } from '@/lib/grading';
 
 const EMPTY_SUBJECT_STATE = {};
@@ -139,15 +140,16 @@ const SubjectItem = memo(function SubjectItem({
   const ciaInvalid = isMarkInvalid(ciaData.value, maxCIA);
   const internalDirectInvalid = isMarkInvalid(internalDirectData.value, 60);
 
-  const mseNum = parseFloat(mseData.value);
+  const mseParsed = parseMarkInput(mseData.value);
+  const mseNum = mseParsed.valid && mseParsed.value != null ? mseParsed.value : null;
   const normalizedMSE =
-    !isNaN(mseNum) && mseNum >= 0 && !mseInvalid
+    mseNum !== null && mseNum >= 0 && !mseInvalid
       ? Math.round(((mseNum / (maxMSE || 40)) * mseScale) * 100) / 100
       : null;
 
-  const ciaNum = parseFloat(ciaData.value);
+  const ciaParsed = parseMarkInput(ciaData.value);
   const validCiaNum =
-    !isNaN(ciaNum) && ciaNum >= 0 && !ciaInvalid ? ciaNum : 0;
+    ciaParsed.valid && ciaParsed.value != null ? ciaParsed.value : 0;
 
   return (
     <Item
@@ -296,8 +298,8 @@ const SubjectItem = memo(function SubjectItem({
                     <Input
                       id={`mse-${subject.alias}`}
                       type="text"
-                      inputMode="decimal"
-                      placeholder="0.0"
+                      inputMode="text"
+                      placeholder="0.0 or 9+5+8"
                       max={maxMSE}
                       min={0}
                       value={mseData.value}
@@ -350,8 +352,8 @@ const SubjectItem = memo(function SubjectItem({
                     <Input
                       id={`cia-${subject.alias}`}
                       type="text"
-                      inputMode="decimal"
-                      placeholder="0.0"
+                      inputMode="text"
+                      placeholder="0.0 or 9+5+8"
                       max={maxCIA}
                       min={0}
                       value={ciaData.value}
@@ -404,8 +406,8 @@ const SubjectItem = memo(function SubjectItem({
                   <Input
                     id={`internal-direct-${subject.alias}`}
                     type="text"
-                    inputMode="decimal"
-                    placeholder="0.0"
+                    inputMode="text"
+                    placeholder="0.0 or 30+15"
                     max={60}
                     min={0}
                     value={internalDirectData.value}
@@ -457,7 +459,7 @@ const SubjectItem = memo(function SubjectItem({
                 <Input
                   id={`mse-${subject.alias}`}
                   type="text"
-                  inputMode="decimal"
+                  inputMode="text"
                   placeholder={`Out of ${maxMSE} Marks`}
                   max={maxMSE}
                   min={0}
@@ -516,7 +518,7 @@ const SubjectItem = memo(function SubjectItem({
               <Input
                 id={`cia-${subject.alias}`}
                 type="text"
-                inputMode="decimal"
+                inputMode="text"
                 placeholder={`Out of ${maxCIA} Marks`}
                 max={maxCIA}
                 min={0}
@@ -537,7 +539,7 @@ const SubjectItem = memo(function SubjectItem({
                     ciaInvalid ? 'text-destructive' : 'text-primary'
                   }`}
                 >
-                  {ciaData.value !== '' && !ciaInvalid ? ciaNum : '0'}{' '}
+                  {ciaData.value !== '' && !ciaInvalid ? validCiaNum : '0'}{' '}
                   <span className="font-normal opacity-70">/ {maxCIA}</span>
                 </span>
               </div>

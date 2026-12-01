@@ -41,6 +41,66 @@ export function hasSSE(subject) {
 }
 
 /**
+ * Parse a marks input. Besides plain numbers, a simple sum expression such as
+ * "9+5+8+8" is accepted and evaluated (sum = 30). This lets students enter
+ * individual test/assignment marks without adding them up manually.
+ *
+ * Returns { empty, valid, value, isExpression }.
+ * A dangling "+" at the start/end is tolerated while the user is still typing.
+ */
+export function parseMarkInput(rawValue) {
+  if (rawValue == null) {
+    return { empty: true, valid: true, value: null, isExpression: false };
+  }
+  const trimmed = String(rawValue).trim();
+  if (trimmed === '') {
+    return { empty: true, valid: true, value: null, isExpression: false };
+  }
+
+  if (trimmed.includes('+')) {
+    const parts = trimmed.split('+');
+    let sum = 0;
+    let terms = 0;
+    for (let i = 0; i < parts.length; i += 1) {
+      const part = parts[i].trim();
+      if (part === '') {
+        if (i === 0 || i === parts.length - 1) continue;
+        return { empty: false, valid: false, value: null, isExpression: true };
+      }
+      const num = Number(part);
+      if (!Number.isFinite(num) || num < 0) {
+        return { empty: false, valid: false, value: null, isExpression: true };
+      }
+      sum += num;
+      terms += 1;
+    }
+    if (terms === 0) {
+      return { empty: false, valid: false, value: null, isExpression: true };
+    }
+    return {
+      empty: false,
+      valid: true,
+      value: Math.round(sum * 1000) / 1000,
+      isExpression: true,
+    };
+  }
+
+  const num = Number(trimmed);
+  return {
+    empty: false,
+    valid: Number.isFinite(num),
+    value: Number.isFinite(num) ? num : null,
+    isExpression: false,
+  };
+}
+
+/** Numeric value of a mark input (sum for expressions), or 0 when empty/invalid. */
+export function getMarkNumericValue(rawValue) {
+  const parsed = parseMarkInput(rawValue);
+  return parsed.valid && parsed.value != null ? parsed.value : 0;
+}
+
+/**
  * Calculate internal marks from raw MSE and CIA inputs.
  * For MSE subjects: (mse/40)*30 + cia  (normalized to 30 from MSE + 30 from CIA = 60 max)
  * For non-MSE subjects: just cia
@@ -54,16 +114,16 @@ export function calculateInternal(mseRaw, ciaRaw, subject) {
 
 /** Normalize MSE marks from out of 40 to out of 30 */
 export function normalizeMSE(mseRaw) {
-  const raw = parseFloat(mseRaw);
-  if (isNaN(raw) || raw <= 0) return 0;
+  const raw = getMarkNumericValue(mseRaw);
+  if (raw <= 0) return 0;
   return Math.round(((raw / 40) * 30) * 100) / 100;
 }
 
 /** Sum up 3 CAT test marks (each out of 10, total out of 30) */
 export function calculateCATTotal(cat1, cat2, cat3) {
-  const c1 = parseFloat(cat1) || 0;
-  const c2 = parseFloat(cat2) || 0;
-  const c3 = parseFloat(cat3) || 0;
+  const c1 = getMarkNumericValue(cat1);
+  const c2 = getMarkNumericValue(cat2);
+  const c3 = getMarkNumericValue(cat3);
   return Math.round((c1 + c2 + c3) * 100) / 100;
 }
 
@@ -102,11 +162,10 @@ export function getAchievableGrades(internalMarks) {
  * Validate a numeric mark input string against [0, max].
  */
 export function isMarkInvalid(rawValue, max) {
-  if (rawValue === '' || rawValue == null) return false;
-  const trimmed = String(rawValue).trim();
-  if (trimmed === '') return true;
-  const num = Number(trimmed);
-  return isNaN(num) || num < 0 || num > max;
+  const parsed = parseMarkInput(rawValue);
+  if (parsed.empty) return false;
+  if (!parsed.valid || parsed.value == null) return true;
+  return parsed.value < 0 || parsed.value > max;
 }
 
 /**
@@ -154,16 +213,15 @@ export function getEffectiveInternal({
 
   // Method C: direct total internal entry out of 60
   if (method === 'C') {
-    const direct = parseFloat(internalDirectRaw);
-    return internalDirectRaw !== '' && !isNaN(direct) ? direct : 0;
+    return getMarkNumericValue(internalDirectRaw);
   }
 
   // Method A (and fallback): MSE /maxMSE → mseScale (30 or 20) + CIA = 60
-  const mseVal = parseFloat(mseRaw) || 0;
+  const mseVal = getMarkNumericValue(mseRaw);
   const mseScaled = subject.mse
     ? Math.round(((mseVal / maxMSE) * mseScale) * 100) / 100
     : 0;
-  const ciaVal = parseFloat(ciaRaw) || 0;
+  const ciaVal = getMarkNumericValue(ciaRaw);
   return mseScaled + ciaVal;
 }
 

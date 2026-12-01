@@ -6,7 +6,7 @@ import {
   getFirstYearSplitOverrides,
 } from '@/components/firstYearData';
 import { branches, getAvailableBranches, getSubjects } from '@/components/secondyear/data';
-import { computeTermSummary } from '@/lib/grading';
+import { computeTermSummary, parseMarkInput } from '@/lib/grading';
 import { Card } from '@/components/ui/card';
 import {
   Select,
@@ -1021,12 +1021,13 @@ const App = () => {
 
   const handleInputChange = useCallback((value, field, alias, max) => {
     const isMetaField = field === 'method' || field === 'mseScale';
-    const trimmed = value.trim();
-    const numValue = Number(trimmed);
-    const isInvalid =
-      !isMetaField &&
-      value !== '' &&
-      (trimmed === '' || isNaN(numValue) || numValue > max || numValue < 0);
+    let isInvalid = false;
+    if (!isMetaField && value !== '') {
+      const parsed = parseMarkInput(value);
+      isInvalid =
+        !parsed.valid ||
+        (parsed.value != null && (parsed.value > max || parsed.value < 0));
+    }
 
     setMarks((prev) => {
       const currentSubject = prev[alias] || {};
