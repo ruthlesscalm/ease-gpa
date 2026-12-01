@@ -155,7 +155,7 @@ const SubjectItem = memo(function SubjectItem({
     <Item
       variant="outline"
       data-tour={dataTour}
-      className="@container/card scroll-mt-5 rounded-xl border-border/80 bg-card p-4 transition-colors duration-150 [contain:layout_style] hover:border-primary/45 sm:p-5 dark:border-border dark:bg-well"
+      className="@container/card content-start scroll-mt-5 rounded-xl border-border/80 bg-card p-4 transition-colors duration-150 [contain:layout_style] hover:border-primary/45 sm:p-5 dark:border-border dark:bg-well"
     >
       {/* ── Compact Header ── */}
       <div className="flex w-full items-center justify-between gap-2.5 border-b border-border/60 pb-3">
