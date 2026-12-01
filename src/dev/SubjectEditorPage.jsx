@@ -12,7 +12,7 @@ const EMPTY_SUBJECT = {
   maxMSE: 40,
   mseScale: 30,
   maxCIA: 30,
-  practical: false,
+  ciaScale: 30,
 };
 
 function uid() {
@@ -20,27 +20,37 @@ function uid() {
 }
 
 function withIds(subjects) {
-  return subjects.map((s) => ({ ...EMPTY_SUBJECT, ...s, _id: uid() }));
+  return subjects.map((s) => ({
+    ...EMPTY_SUBJECT,
+    ...s,
+    mseScale: s.mse === false ? '' : (s.mseScale ?? EMPTY_SUBJECT.mseScale),
+    ciaScale: s.ciaScale ?? (s.maxCIA != null ? s.maxCIA : EMPTY_SUBJECT.ciaScale),
+    _id: uid(),
+  }));
 }
 
 function stripIds(subjects) {
   return subjects.map((subject) => {
     const rest = { ...subject };
     delete rest._id;
+    const mse = Boolean(rest.mse);
     const out = {
       alias: String(rest.alias || '').trim(),
       name: String(rest.name || '').trim(),
       credits: Number(rest.credits),
-      mse: Boolean(rest.mse),
+      mse,
       sse: Boolean(rest.sse),
-      maxMSE: Number(rest.maxMSE),
+      maxMSE: mse ? Number(rest.maxMSE) : 0,
       maxCIA: Number(rest.maxCIA),
     };
-    const scale = rest.mseScale;
-    if (scale !== '' && scale != null && !Number.isNaN(Number(scale))) {
-      out.mseScale = Number(scale);
+    const mseScale = rest.mseScale;
+    if (mse && mseScale !== '' && mseScale != null && !Number.isNaN(Number(mseScale))) {
+      out.mseScale = Number(mseScale);
     }
-    if (rest.practical) out.practical = true;
+    const ciaScale = rest.ciaScale;
+    if (ciaScale !== '' && ciaScale != null && !Number.isNaN(Number(ciaScale))) {
+      out.ciaScale = Number(ciaScale);
+    }
     return out;
   });
 }
@@ -304,7 +314,7 @@ export default function SubjectEditorPage() {
                 <th className="px-3 py-3">Max MSE</th>
                 <th className="px-3 py-3">MSE Scale</th>
                 <th className="px-3 py-3">Max CIA</th>
-                <th className="px-3 py-3">Practical</th>
+                <th className="px-3 py-3">CIA Scale</th>
                 <th className="px-3 py-3"></th>
               </tr>
             </thead>
@@ -322,7 +332,27 @@ export default function SubjectEditorPage() {
                   </td>
                   <td className="px-3 py-2">
                     <div className="flex h-10 items-center">
-                      <input type="checkbox" checked={Boolean(s.mse)} onChange={(e) => updateSubject(s._id, { mse: e.target.checked })} className="h-4 w-4 accent-primary" aria-label={`MSE for row ${idx + 1}`} />
+                      <input
+                        type="checkbox"
+                        checked={Boolean(s.mse)}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          updateSubject(s._id, {
+                            mse: checked,
+                            ...(checked
+                              ? {
+                                  maxMSE: Number(s.maxMSE) > 0 ? s.maxMSE : 40,
+                                  mseScale:
+                                    s.mseScale !== '' && s.mseScale != null
+                                      ? s.mseScale
+                                      : 30,
+                                }
+                              : { maxMSE: 0, mseScale: '' }),
+                          });
+                        }}
+                        className="h-4 w-4 accent-primary"
+                        aria-label={`MSE for row ${idx + 1}`}
+                      />
                     </div>
                   </td>
                   <td className="px-3 py-2">
@@ -331,18 +361,54 @@ export default function SubjectEditorPage() {
                     </div>
                   </td>
                   <td className="px-3 py-2">
-                    <NumberInput value={s.maxMSE} min={0} step={1} onChange={(e) => updateSubject(s._id, { maxMSE: e.target.value })} className="min-w-24" />
+                    <NumberInput
+                      value={s.maxMSE}
+                      min={0}
+                      step={1}
+                      disabled={!s.mse}
+                      onChange={(e) => updateSubject(s._id, { maxMSE: e.target.value })}
+                      className="min-w-24 disabled:cursor-not-allowed disabled:opacity-50"
+                    />
                   </td>
                   <td className="px-3 py-2">
-                    <NumberInput value={s.mseScale ?? ''} min={0} step={1} onChange={(e) => updateSubject(s._id, { mseScale: e.target.value })} placeholder="30" className="min-w-24" />
+                    <NumberInput
+                      value={s.mseScale ?? ''}
+                      min={0}
+                      step={1}
+                      disabled={!s.mse}
+                      onChange={(e) => updateSubject(s._id, { mseScale: e.target.value })}
+                      placeholder={s.mse ? '30' : '—'}
+                      className="min-w-24 disabled:cursor-not-allowed disabled:opacity-50"
+                    />
                   </td>
                   <td className="px-3 py-2">
-                    <NumberInput value={s.maxCIA} min={0} step={1} onChange={(e) => updateSubject(s._id, { maxCIA: e.target.value })} className="min-w-24" />
+                    <NumberInput
+                      value={s.maxCIA}
+                      min={0}
+                      step={1}
+                      onChange={(e) => updateSubject(s._id, { maxCIA: e.target.value })}
+                      aria-label={`Max CIA for row ${idx + 1}`}
+                      className="min-w-24"
+                    />
                   </td>
                   <td className="px-3 py-2">
-                    <div className="flex h-10 items-center">
-                      <input type="checkbox" checked={Boolean(s.practical)} onChange={(e) => updateSubject(s._id, { practical: e.target.checked })} className="h-4 w-4 accent-primary" aria-label={`Practical for row ${idx + 1}`} />
-                    </div>
+                    <NumberInput
+                      value={s.ciaScale ?? ''}
+                      min={0}
+                      step={1}
+                      onChange={(e) => updateSubject(s._id, { ciaScale: e.target.value })}
+                      placeholder={String(s.maxCIA ?? 30)}
+                      aria-label={`CIA Scale for row ${idx + 1}`}
+                      className="min-w-24"
+                    />
+                    {Number(s.maxCIA) > 0 &&
+                      s.ciaScale !== '' &&
+                      s.ciaScale != null &&
+                      Number(s.ciaScale) !== Number(s.maxCIA) && (
+                        <div className="mt-1 text-[11px] font-medium text-primary">
+                          {s.maxCIA} → {s.ciaScale}
+                        </div>
+                      )}
                   </td>
                   <td className="px-3 py-2">
                     <button

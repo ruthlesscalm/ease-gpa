@@ -171,14 +171,20 @@ export function isMarkInvalid(rawValue, max) {
 
 /**
  * Resolve active MSE/CIA split configuration for a subject.
- * Supports picking between MSE→30 + CIA/30 and MSE→20 + CIA/40 for exam subjects.
+ * Supports arbitrary MSE scaling (maxMSE → mseScale) and CIA scaling (maxCIA → ciaScale),
+ * plus legacy practical split toggles where explicit scales were omitted.
  */
 export function getSubjectSplitConfig(subject, subjectState = {}, overrides = {}) {
   const hasMethodSelector =
     overrides.hasMethodSelector ?? Boolean(subject.mse && subject.sse);
   const canToggleSplit =
     overrides.canToggleSplit ??
-    Boolean(hasMethodSelector && subject.practical && subject.mseScale == null);
+    Boolean(
+      hasMethodSelector &&
+        subject.practical &&
+        subject.mseScale == null &&
+        subject.ciaScale == null,
+    );
   const defaultScale = overrides.defaultMseScale ?? subject.mseScale ?? 30;
   const rawScale = subjectState.mseScale?.value;
   const mseScale =
@@ -186,44 +192,63 @@ export function getSubjectSplitConfig(subject, subjectState = {}, overrides = {}
       ? Number(rawScale)
       : defaultScale;
   const maxMSE = overrides.maxMSE ?? subject.maxMSE ?? (subject.mse ? 40 : 0);
-  const maxCIA = hasMethodSelector
+
+  const fallbackCiaScale = hasMethodSelector
     ? 60 - mseScale
     : (overrides.maxCIA ?? subject.maxCIA ?? 30);
+  const ciaScale = canToggleSplit
+    ? 60 - mseScale
+    : (overrides.ciaScale ?? subject.ciaScale ?? fallbackCiaScale);
+  const maxCIA = canToggleSplit
+    ? 60 - mseScale
+    : (overrides.maxCIA ?? subject.maxCIA ?? ciaScale);
 
-  return { hasMethodSelector, canToggleSplit, mseScale, maxMSE, maxCIA };
+  return { hasMethodSelector, canToggleSplit, mseScale, maxMSE, maxCIA, ciaScale };
 }
 
 /**
- * Compute effective internal marks (out of 60 for MSE subjects) using one of
+ * Compute effective internal marks (out of 60 for MSE+SSE subjects) using one of
  * two input methods selected per subject card:
  *
- *   A → Separate: MSE (out of maxMSE, scaled to mseScale: 30 or 20) + CIA (out of 30 or 40)
+ *   A → Separate: MSE (maxMSE → mseScale) + CIA (maxCIA → ciaScale)
  *   C → Combined: Total internal entered directly out of 60
  *
- * For non-MSE subjects, MSE contribution is 0 and CIA provides the internal marks.
+ * For non-MSE subjects, MSE contribution is 0 and scaled CIA provides internal marks.
  */
 export function getEffectiveInternal({
   mseRaw,
   method,
   mseScale = 30,
+  ciaScale,
+  maxMSE: maxMSEOverride,
+  maxCIA: maxCIAOverride,
   ciaRaw,
   internalDirectRaw,
   subject,
 }) {
-  const maxMSE = subject.maxMSE || 40;
+  const maxMSE = maxMSEOverride ?? (subject.maxMSE || 40);
 
   // Method C: direct total internal entry out of 60
   if (method === 'C') {
     return getMarkNumericValue(internalDirectRaw);
   }
 
-  // Method A (and fallback): MSE /maxMSE → mseScale (30 or 20) + CIA = 60
+  // Method A (and fallback): MSE (maxMSE → mseScale) + CIA (maxCIA → ciaScale)
   const mseVal = getMarkNumericValue(mseRaw);
-  const mseScaled = subject.mse
-    ? Math.round(((mseVal / maxMSE) * mseScale) * 100) / 100
-    : 0;
+  const mseScaled =
+    subject.mse && maxMSE > 0
+      ? Math.round(((mseVal / maxMSE) * mseScale) * 100) / 100
+      : 0;
+
   const ciaVal = getMarkNumericValue(ciaRaw);
-  return mseScaled + ciaVal;
+  const resolvedMaxCIA = maxCIAOverride ?? (subject.maxCIA || 30);
+  const resolvedCiaScale = ciaScale ?? subject.ciaScale ?? resolvedMaxCIA;
+  const ciaScaled =
+    resolvedMaxCIA > 0 && resolvedCiaScale !== resolvedMaxCIA
+      ? Math.round(((ciaVal / resolvedMaxCIA) * resolvedCiaScale) * 100) / 100
+      : ciaVal;
+
+  return Math.round((mseScaled + ciaScaled) * 100) / 100;
 }
 
 /**
@@ -375,7 +400,7 @@ export function computeTermSummary({
     const methodData = subjectMarks.method || DEFAULT_FIELD;
 
     const overrides = getSplitOverrides ? getSplitOverrides(subject) : undefined;
-    const { hasMethodSelector, mseScale, maxMSE, maxCIA } =
+    const { hasMethodSelector, mseScale, maxMSE, maxCIA, ciaScale } =
       getSubjectSplitConfig(subject, subjectMarks, overrides);
     const methodValue =
       hasMethodSelector && methodData.value === 'C' ? 'C' : 'A';
@@ -399,6 +424,9 @@ export function computeTermSummary({
       mseRaw: mseData.value,
       method: methodValue,
       mseScale,
+      ciaScale,
+      maxMSE,
+      maxCIA,
       ciaRaw: ciaData.value,
       internalDirectRaw: internalDirectData.value,
       subject,
@@ -448,7 +476,7 @@ export function computeTermSummary({
         hasInvalidMarks,
       };
     } else {
-      const maxInternal = subject.mse ? mseScale + maxCIA : maxCIA;
+      const maxInternal = subject.mse ? mseScale + ciaScale : ciaScale;
       const total = getNonSSETotalFromInternal(internal, subject, maxInternal);
       const gradeInfo = getGradeFromMarks(total);
       const gradePoints =

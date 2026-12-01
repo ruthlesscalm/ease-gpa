@@ -16,12 +16,12 @@ function serializeSubject(s) {
   parts.push(`mse: ${Boolean(s.mse)}`);
   parts.push(`sse: ${Boolean(s.sse)}`);
   parts.push(`maxMSE: ${Number(s.maxMSE)}`);
-  if (s.mseScale != null && s.mseScale !== '') {
+  if (s.mse && s.mseScale != null && s.mseScale !== '') {
     parts.push(`mseScale: ${Number(s.mseScale)}`);
   }
   parts.push(`maxCIA: ${Number(s.maxCIA)}`);
-  if (s.practical) {
-    parts.push(`practical: true`);
+  if (s.ciaScale != null && s.ciaScale !== '') {
+    parts.push(`ciaScale: ${Number(s.ciaScale)}`);
   }
   return `  { ${parts.join(', ')} },`;
 }
@@ -108,8 +108,12 @@ function normalizeSubject(input) {
   const maxCIA = Number(input.maxCIA ?? 0);
   const mseScaleRaw = input.mseScale;
   const mseScale =
-    mseScaleRaw === '' || mseScaleRaw == null ? null : Number(mseScaleRaw);
-  const practical = Boolean(input.practical);
+    !mse || mseScaleRaw === '' || mseScaleRaw == null
+      ? null
+      : Number(mseScaleRaw);
+  const ciaScaleRaw = input.ciaScale;
+  const ciaScale =
+    ciaScaleRaw === '' || ciaScaleRaw == null ? null : Number(ciaScaleRaw);
 
   if (!alias) throw new Error('Subject alias is required');
   if (!name) throw new Error(`Subject name is required for ${alias}`);
@@ -119,22 +123,22 @@ function normalizeSubject(input) {
   if (mseScale != null && (!Number.isFinite(mseScale) || mseScale <= 0)) {
     throw new Error(`Invalid mseScale for ${alias}`);
   }
+  if (ciaScale != null && (!Number.isFinite(ciaScale) || ciaScale <= 0)) {
+    throw new Error(`Invalid ciaScale for ${alias}`);
+  }
 
-  const out = { alias, name, credits, mse, sse, maxMSE, maxCIA };
-  if (mseScale != null) out.mseScale = mseScale;
-  if (practical) out.practical = true;
   // keep key order stable/canonical
   const ordered = {
-    alias: out.alias,
-    name: out.name,
-    credits: out.credits,
-    mse: out.mse,
-    sse: out.sse,
-    maxMSE: out.maxMSE,
+    alias,
+    name,
+    credits,
+    mse,
+    sse,
+    maxMSE: mse ? maxMSE : 0,
   };
-  if (out.mseScale != null) ordered.mseScale = out.mseScale;
-  ordered.maxCIA = out.maxCIA;
-  if (out.practical) ordered.practical = true;
+  if (mse && mseScale != null) ordered.mseScale = mseScale;
+  ordered.maxCIA = maxCIA;
+  if (ciaScale != null) ordered.ciaScale = ciaScale;
   return ordered;
 }
 

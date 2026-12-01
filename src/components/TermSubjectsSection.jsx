@@ -127,7 +127,7 @@ const SubjectItem = memo(function SubjectItem({
   dataTour,
 }) {
   const splitOverrides = getSplitOverrides ? getSplitOverrides(subject) : undefined;
-  const { hasMethodSelector, canToggleSplit, mseScale, maxMSE, maxCIA } =
+  const { hasMethodSelector, canToggleSplit, mseScale, maxMSE, maxCIA, ciaScale } =
     getSubjectSplitConfig(subject, subjectState, splitOverrides);
 
   const mseData = subjectState.mse || DEFAULT_FIELD;
@@ -147,9 +147,19 @@ const SubjectItem = memo(function SubjectItem({
       ? Math.round(((mseNum / (maxMSE || 40)) * mseScale) * 100) / 100
       : null;
 
+  const isCIAScaled = maxCIA > 0 && ciaScale !== maxCIA;
   const ciaParsed = parseMarkInput(ciaData.value);
-  const validCiaNum =
-    ciaParsed.valid && ciaParsed.value != null ? ciaParsed.value : 0;
+  const ciaNum = ciaParsed.valid && ciaParsed.value != null ? ciaParsed.value : null;
+  const normalizedCIA =
+    ciaNum !== null && ciaNum >= 0 && !ciaInvalid
+      ? isCIAScaled
+        ? Math.round(((ciaNum / maxCIA) * ciaScale) * 100) / 100
+        : ciaNum
+      : null;
+  const ciaSummaryText = isCIAScaled
+    ? `CIA (out of ${maxCIA} → ${ciaScale})`
+    : `CIA (out of ${maxCIA})`;
+  const maxInternalTotal = (subject.mse ? mseScale : 0) + ciaScale;
 
   return (
     <Item
@@ -253,12 +263,12 @@ const SubjectItem = memo(function SubjectItem({
                     })}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    MSE (out of {maxMSE || 40} → {mseScale}) + CIA (out of {maxCIA})
+                    MSE (out of {maxMSE || 40} → {mseScale}) + {ciaSummaryText}
                   </div>
                 </div>
               ) : (
                 <div className="mt-1.5 text-xs text-muted-foreground">
-                  Separate: MSE (out of {maxMSE || 40} → {mseScale}) + CIA (out of {maxCIA})
+                  Separate: MSE (out of {maxMSE || 40} → {mseScale}) + {ciaSummaryText}
                 </div>
               )
             ) : (
@@ -368,11 +378,38 @@ const SubjectItem = memo(function SubjectItem({
                       / {maxCIA}
                     </span>
                   </div>
-                  <div className="mt-2 flex items-center justify-between border-t border-border/60 pt-2 text-xs">
-                    <span className="font-medium text-muted-foreground">Internal (MSE + CIA):</span>
-                    <span className={`rounded px-2 py-0.5 font-bold ${ciaInvalid ? 'bg-destructive/10 text-destructive' : 'bg-primary/10 text-primary'}`}>
-                      {Math.round(((normalizedMSE || 0) + validCiaNum) * 100) / 100} / 60
-                    </span>
+                  <div className="mt-2 flex flex-col gap-1 border-t border-border/60 pt-2 text-xs">
+                    {isCIAScaled && (
+                      <div className="flex items-center justify-between">
+                        <span className="font-medium text-muted-foreground">
+                          Scaled (to {ciaScale}):
+                        </span>
+                        <span
+                          className={`rounded px-2 py-0.5 font-bold ${
+                            ciaInvalid
+                              ? 'bg-destructive/10 text-destructive'
+                              : 'bg-primary/10 text-primary'
+                          }`}
+                        >
+                          {normalizedCIA !== null ? normalizedCIA : '0'} / {ciaScale}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium text-muted-foreground">
+                        Internal (MSE + CIA):
+                      </span>
+                      <span
+                        className={`rounded px-2 py-0.5 font-bold ${
+                          ciaInvalid
+                            ? 'bg-destructive/10 text-destructive'
+                            : 'bg-primary/10 text-primary'
+                        }`}
+                      >
+                        {Math.round(((normalizedMSE || 0) + (normalizedCIA || 0)) * 100) / 100}{' '}
+                        / {maxInternalTotal}
+                      </span>
+                    </div>
                   </div>
                 </Field>
               </>
@@ -512,7 +549,7 @@ const SubjectItem = memo(function SubjectItem({
                   </span>
                 </FieldLabel>
                 <span className="text-xs font-medium text-muted-foreground">
-                  Out of {maxCIA}
+                  {isCIAScaled ? `Out of ${maxCIA} (→ ${ciaScale})` : `Out of ${maxCIA}`}
                 </span>
               </div>
               <Input
@@ -533,14 +570,14 @@ const SubjectItem = memo(function SubjectItem({
                 }
               />
               <div className="flex items-center justify-between pt-1.5 text-xs text-muted-foreground">
-                <span>Score:</span>
+                <span>{isCIAScaled ? `Scaled (to ${ciaScale}):` : 'Score:'}</span>
                 <span
                   className={`font-semibold ${
                     ciaInvalid ? 'text-destructive' : 'text-primary'
                   }`}
                 >
-                  {ciaData.value !== '' && !ciaInvalid ? validCiaNum : '0'}{' '}
-                  <span className="font-normal opacity-70">/ {maxCIA}</span>
+                  {normalizedCIA !== null ? normalizedCIA : '0'}{' '}
+                  <span className="font-normal opacity-70">/ {ciaScale}</span>
                 </span>
               </div>
             </div>
