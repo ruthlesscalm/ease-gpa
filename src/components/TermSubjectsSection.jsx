@@ -274,7 +274,7 @@ const SubjectItem = memo(function SubjectItem({
               <>
                 <Field
                   data-invalid={mseInvalid}
-                  className="flex min-w-0 flex-col rounded-xl border border-border/80 bg-muted/20 px-4 py-3 transition-all focus-within:border-primary focus-within:bg-card focus-within:ring-4 focus-within:ring-primary/10"
+                  className="flex min-w-0 flex-col rounded-xl border border-border/80 bg-muted/20 px-4 py-3 transition-all"
                 >
                   <div className="mb-1.5 flex items-center justify-between gap-2">
                     <FieldLabel
@@ -299,11 +299,11 @@ const SubjectItem = memo(function SubjectItem({
                       id={`mse-${subject.alias}`}
                       type="text"
                       inputMode="text"
-                      placeholder="0.0 or 9+5+8"
+                      placeholder="0.0"
                       max={maxMSE}
                       min={0}
                       value={mseData.value}
-                      className={`h-auto w-full border-0 bg-transparent px-0 pr-10 text-lg font-bold shadow-none focus-visible:ring-0 sm:text-xl ${
+                      className={`h-auto w-full border-0 bg-transparent px-0 pr-10 text-lg font-bold shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 focus:outline-none sm:text-xl ${
                         mseInvalid ? 'text-destructive' : 'text-foreground'
                       }`}
                       onChange={(e) =>
@@ -328,7 +328,7 @@ const SubjectItem = memo(function SubjectItem({
 
                 <Field
                   data-invalid={ciaInvalid}
-                  className="flex min-w-0 flex-col rounded-xl border border-border/80 bg-muted/20 px-4 py-3 transition-all focus-within:border-primary focus-within:bg-card focus-within:ring-4 focus-within:ring-primary/10"
+                  className="flex min-w-0 flex-col rounded-xl border border-border/80 bg-muted/20 px-4 py-3 transition-all"
                 >
                   <div className="mb-1.5 flex items-center justify-between gap-2">
                     <FieldLabel
@@ -357,7 +357,7 @@ const SubjectItem = memo(function SubjectItem({
                       max={maxCIA}
                       min={0}
                       value={ciaData.value}
-                      className={`h-auto w-full border-0 bg-transparent px-0 pr-10 text-lg font-bold shadow-none focus-visible:ring-0 sm:text-xl ${
+                      className={`h-auto w-full border-0 bg-transparent px-0 pr-10 text-lg font-bold shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 focus:outline-none sm:text-xl ${
                         ciaInvalid ? 'text-destructive' : 'text-foreground'
                       }`}
                       onChange={(e) =>
@@ -382,7 +382,7 @@ const SubjectItem = memo(function SubjectItem({
             {activeMethod === 'C' && (
               <Field
                 data-invalid={internalDirectInvalid}
-                className="col-span-full flex min-w-0 flex-col rounded-xl border border-border/80 bg-muted/20 px-4 py-3 transition-all focus-within:border-primary focus-within:bg-card focus-within:ring-4 focus-within:ring-primary/10 sm:max-w-[calc(50%-0.4375rem)]"
+                className="col-span-full flex min-w-0 flex-col rounded-xl border border-border/80 bg-muted/20 px-4 py-3 transition-all"
               >
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <FieldLabel
@@ -407,11 +407,11 @@ const SubjectItem = memo(function SubjectItem({
                     id={`internal-direct-${subject.alias}`}
                     type="text"
                     inputMode="text"
-                    placeholder="0.0 or 30+15"
+                    placeholder="0.0 or 9+5+8"
                     max={60}
                     min={0}
                     value={internalDirectData.value}
-                    className={`h-auto w-full border-0 bg-transparent px-0 pr-10 text-lg font-bold shadow-none focus-visible:ring-0 sm:text-xl ${
+                    className={`h-auto w-full border-0 bg-transparent px-0 pr-10 text-lg font-bold shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 focus:outline-none sm:text-xl ${
                       internalDirectInvalid ? 'text-destructive' : 'text-foreground'
                     }`}
                     onChange={(e) =>
