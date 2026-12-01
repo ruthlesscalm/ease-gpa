@@ -177,47 +177,42 @@ const SubjectItem = memo(function SubjectItem({
         <>
           {/* ── Input Method Selector (Separate MSE+CIA or Combined) ── */}
           <Field className="flex flex-col justify-between pt-1">
-            <div className="mb-1 flex items-center justify-between">
+            <div className="mb-1.5 flex items-center justify-between">
               <FieldLabel
                 htmlFor={`method-${subject.alias}`}
-                className="text-sm font-medium"
+                className="text-xs font-bold uppercase tracking-wider text-muted-foreground"
               >
-                <span className="flex items-center gap-1.5">Input Method</span>
+                Input Method
               </FieldLabel>
             </div>
-            <div className="flex gap-2">
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-border/60 bg-muted/70 p-1">
               {[
                 { id: 'A', label: 'MSE + CIA' },
                 { id: 'C', label: 'Combined' },
-              ].map((m) => (
-                <label
-                  key={m.id}
-                  className={`flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors sm:justify-start ${
-                    activeMethod === m.id
-                      ? 'border-primary/55 bg-primary/12'
-                      : 'border-input bg-field hover:border-field-hover hover:bg-muted/40 dark:hover:bg-field'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name={`method-${subject.alias}`}
-                    checked={activeMethod === m.id}
-                    onChange={() =>
-                      handleInputChange(m.id, 'method', subject.alias, 1)
-                    }
-                    className="h-3.5 w-3.5 accent-primary"
-                  />
-                  <span
-                    className={
-                      activeMethod === m.id
-                        ? 'font-semibold text-primary'
-                        : 'text-muted-foreground'
-                    }
+              ].map((m) => {
+                const active = activeMethod === m.id;
+                return (
+                  <label
+                    key={m.id}
+                    className={`flex cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm transition-all duration-200 ${
+                      active
+                        ? 'bg-card font-semibold text-primary shadow-sm ring-1 ring-border/50'
+                        : 'font-medium text-muted-foreground hover:text-foreground'
+                    }`}
                   >
-                    {m.label}
-                  </span>
-                </label>
-              ))}
+                    <input
+                      type="radio"
+                      name={`method-${subject.alias}`}
+                      checked={active}
+                      onChange={() =>
+                        handleInputChange(m.id, 'method', subject.alias, 1)
+                      }
+                      className="sr-only"
+                    />
+                    <span className="whitespace-nowrap">{m.label}</span>
+                  </label>
+                );
+              })}
             </div>
 
             {activeMethod === 'A' ? (
@@ -271,111 +266,111 @@ const SubjectItem = memo(function SubjectItem({
             )}
           </Field>
 
-          <FieldGroup className="grid basis-full grid-cols-1 gap-3.5 pt-1 @[290px]/card:grid-cols-2">
+          <FieldGroup className="grid basis-full grid-cols-1 gap-3.5 pt-1 @[620px]/card:grid-cols-2">
             {/* ── Separate Mode: MSE + CIA ── */}
             {activeMethod === 'A' && (
               <>
                 <Field
                   data-invalid={mseInvalid}
-                  className="flex flex-col justify-between"
+                  className="flex min-w-0 flex-col rounded-xl border border-border/80 bg-muted/20 px-4 py-3 transition-all focus-within:border-primary focus-within:bg-card focus-within:ring-4 focus-within:ring-primary/10"
                 >
-                  <div>
-                    <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                      <FieldLabel
-                        htmlFor={`mse-${subject.alias}`}
-                        className="text-sm font-medium"
-                      >
-                        <span className="flex items-center gap-1.5">
-                          MSE Marks
-                          {mseInvalid && (
-                            <span className="text-xs font-semibold text-destructive">
-                              Invalid!
-                            </span>
-                          )}
-                        </span>
-                      </FieldLabel>
-                      <span className="text-xs font-medium text-muted-foreground">
-                        Out of {maxMSE} (→ {mseScale})
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <FieldLabel
+                      htmlFor={`mse-${subject.alias}`}
+                      className="text-xs font-semibold text-foreground"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        MSE Marks
+                        {mseInvalid && (
+                          <span className="text-[11px] font-semibold text-destructive">
+                            Invalid!
+                          </span>
+                        )}
                       </span>
-                    </div>
+                    </FieldLabel>
+                    <span className="rounded border border-border bg-card px-2 py-0.5 text-[11px] text-muted-foreground">
+                      Max {maxMSE}
+                    </span>
+                  </div>
+                  <div className="relative flex items-center">
                     <Input
                       id={`mse-${subject.alias}`}
                       type="text"
                       inputMode="decimal"
-                      placeholder={`Out of ${maxMSE} Marks`}
+                      placeholder="0.0"
                       max={maxMSE}
                       min={0}
                       value={mseData.value}
-                      className={
-                        mseInvalid
-                          ? 'h-10 border-destructive/50 text-sm ring-2 ring-destructive/20'
-                          : 'h-10 text-sm'
-                      }
+                      className={`h-auto w-full border-0 bg-transparent px-0 pr-10 text-lg font-bold shadow-none focus-visible:ring-0 sm:text-xl ${
+                        mseInvalid ? 'text-destructive' : 'text-foreground'
+                      }`}
                       onChange={(e) =>
                         handleInputChange(e.target.value, 'mse', subject.alias, maxMSE)
                       }
                     />
-                    <div className="flex items-center justify-between pt-1.5 text-xs text-muted-foreground">
-                      <span>Scaled (to {mseScale}):</span>
-                      <span
-                        className={`font-semibold ${
-                          mseInvalid ? 'text-destructive' : 'text-primary'
-                        }`}
-                      >
-                        {normalizedMSE !== null ? normalizedMSE : '0'}{' '}
-                        <span className="font-normal opacity-70">/ {mseScale}</span>
-                      </span>
-                    </div>
+                    <span className="pointer-events-none absolute right-0 text-xs font-semibold text-muted-foreground">
+                      / {maxMSE}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between border-t border-border/60 pt-2 text-xs">
+                    <span className="font-medium text-muted-foreground">Scaled (to {mseScale}):</span>
+                    <span
+                      className={`rounded px-2 py-0.5 font-bold ${
+                        mseInvalid ? 'bg-destructive/10 text-destructive' : 'bg-primary/10 text-primary'
+                      }`}
+                    >
+                      {normalizedMSE !== null ? normalizedMSE : '0'} / {mseScale}
+                    </span>
                   </div>
                 </Field>
 
                 <Field
                   data-invalid={ciaInvalid}
-                  className="flex flex-col justify-between"
+                  className="flex min-w-0 flex-col rounded-xl border border-border/80 bg-muted/20 px-4 py-3 transition-all focus-within:border-primary focus-within:bg-card focus-within:ring-4 focus-within:ring-primary/10"
                 >
-                  <div>
-                    <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                      <FieldLabel
-                        htmlFor={`cia-${subject.alias}`}
-                        className="text-sm font-medium"
-                      >
-                        <span className="flex items-center gap-1.5">
-                          CIA Marks
-                          {ciaInvalid && (
-                            <span className="text-xs font-semibold text-destructive">
-                              Invalid!
-                            </span>
-                          )}
-                        </span>
-                      </FieldLabel>
-                      <span className="text-xs font-medium text-muted-foreground">
-                        Out of {maxCIA}
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <FieldLabel
+                      htmlFor={`cia-${subject.alias}`}
+                      className="text-xs font-semibold text-foreground"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        CIA Marks
+                        {ciaInvalid && (
+                          <span className="text-[11px] font-semibold text-destructive">
+                            Invalid!
+                          </span>
+                        )}
                       </span>
-                    </div>
+                    </FieldLabel>
+                    <span className="rounded border border-border bg-card px-2 py-0.5 text-[11px] text-muted-foreground">
+                      Max {maxCIA}
+                    </span>
+                  </div>
+                  <div className="relative flex items-center">
                     <Input
                       id={`cia-${subject.alias}`}
                       type="text"
                       inputMode="decimal"
-                      placeholder={`Out of ${maxCIA} Marks`}
+                      placeholder="0.0"
                       max={maxCIA}
                       min={0}
                       value={ciaData.value}
-                      className={`h-10 text-sm ${
-                        ciaInvalid
-                          ? 'border-destructive/50 ring-2 ring-destructive/20'
-                          : ''
+                      className={`h-auto w-full border-0 bg-transparent px-0 pr-10 text-lg font-bold shadow-none focus-visible:ring-0 sm:text-xl ${
+                        ciaInvalid ? 'text-destructive' : 'text-foreground'
                       }`}
                       onChange={(e) =>
                         handleInputChange(e.target.value, 'cia', subject.alias, maxCIA)
                       }
                     />
-                    <div className="flex items-center justify-between pt-1.5 text-xs text-muted-foreground">
-                      <span>Internal (MSE + CIA):</span>
-                      <span className="font-semibold text-primary">
-                        {Math.round(((normalizedMSE || 0) + validCiaNum) * 100) / 100}{' '}
-                        <span className="font-normal opacity-70">/ 60</span>
-                      </span>
-                    </div>
+                    <span className="pointer-events-none absolute right-0 text-xs font-semibold text-muted-foreground">
+                      / {maxCIA}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between border-t border-border/60 pt-2 text-xs">
+                    <span className="font-medium text-muted-foreground">Internal (MSE + CIA):</span>
+                    <span className={`rounded px-2 py-0.5 font-bold ${ciaInvalid ? 'bg-destructive/10 text-destructive' : 'bg-primary/10 text-primary'}`}>
+                      {Math.round(((normalizedMSE || 0) + validCiaNum) * 100) / 100} / 60
+                    </span>
                   </div>
                 </Field>
               </>
@@ -385,47 +380,48 @@ const SubjectItem = memo(function SubjectItem({
             {activeMethod === 'C' && (
               <Field
                 data-invalid={internalDirectInvalid}
-                className="col-span-full flex flex-col justify-between"
+                className="col-span-full flex min-w-0 flex-col rounded-xl border border-border/80 bg-muted/20 px-4 py-3 transition-all focus-within:border-primary focus-within:bg-card focus-within:ring-4 focus-within:ring-primary/10 sm:max-w-[calc(50%-0.4375rem)]"
               >
-                <div>
-                  <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                    <FieldLabel
-                      htmlFor={`internal-direct-${subject.alias}`}
-                      className="text-sm font-medium"
-                    >
-                      <span className="flex items-center gap-1.5">
-                        Total Internal Marks
-                        {internalDirectInvalid && (
-                          <span className="text-xs font-semibold text-destructive">
-                            Invalid!
-                          </span>
-                        )}
-                      </span>
-                    </FieldLabel>
-                    <span className="text-xs font-medium text-muted-foreground">
-                      Out of 60
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <FieldLabel
+                    htmlFor={`internal-direct-${subject.alias}`}
+                    className="text-xs font-semibold text-foreground"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      Total Internal Marks
+                      {internalDirectInvalid && (
+                        <span className="text-[11px] font-semibold text-destructive">
+                          Invalid!
+                        </span>
+                      )}
                     </span>
-                  </div>
+                  </FieldLabel>
+                  <span className="rounded border border-border bg-card px-2 py-0.5 text-[11px] text-muted-foreground">
+                    Max 60
+                  </span>
+                </div>
+                <div className="relative flex items-center">
                   <Input
                     id={`internal-direct-${subject.alias}`}
                     type="text"
                     inputMode="decimal"
-                    placeholder="Enter total internal / 60"
+                    placeholder="0.0"
                     max={60}
                     min={0}
                     value={internalDirectData.value}
-                    className={
-                      internalDirectInvalid
-                        ? 'h-10 border-destructive/50 text-sm ring-2 ring-destructive/20'
-                        : 'h-10 text-sm'
-                    }
+                    className={`h-auto w-full border-0 bg-transparent px-0 pr-10 text-lg font-bold shadow-none focus-visible:ring-0 sm:text-xl ${
+                      internalDirectInvalid ? 'text-destructive' : 'text-foreground'
+                    }`}
                     onChange={(e) =>
                       handleInputChange(e.target.value, 'internalDirect', subject.alias, 60)
                     }
                   />
-                  <div className="pt-1.5 text-xs text-muted-foreground">
-                    Replaces separate MSE + CIA entry
-                  </div>
+                  <span className="pointer-events-none absolute right-0 text-xs font-semibold text-muted-foreground">
+                    / 60
+                  </span>
+                </div>
+                <div className="mt-2 border-t border-border/60 pt-2 text-xs text-muted-foreground">
+                  Replaces separate MSE + CIA entry
                 </div>
               </Field>
             )}
