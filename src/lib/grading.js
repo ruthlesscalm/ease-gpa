@@ -128,24 +128,25 @@ export function calculateCATTotal(cat1, cat2, cat3) {
 }
 
 /**
- * For non-SSE subjects, get the total marks used for grading.
- * 1-credit subjects: scale from 50 to 100.
- * Others: internal marks are the total.
+ * For non-SSE subjects, scale the internal total to 100 before grading.
+ * The input can be out of 50 (e.g. CIA-only subjects), 100, or 60
+ * (MSE + CIA without an SSE). Without this, a 40/50 mark would be graded
+ * as 40/100 instead of 80/100.
  */
-export function getNonSSETotal(mseRaw, ciaRaw, subject) {
+export function getNonSSETotal(mseRaw, ciaRaw, subject, maxInternal) {
   const internal = calculateInternal(mseRaw, ciaRaw, subject);
-  if (subject.credits === 1) {
-    return (internal / 50) * 100;
-  }
-  return internal;
+  return getNonSSETotalFromInternal(internal, subject, maxInternal);
 }
 
 /** Scale pre-computed effective internal to 100 for grading non-SSE subjects */
-export function getNonSSETotalFromInternal(internal, subject) {
-  if (subject.credits === 1) {
-    return (internal / 50) * 100;
-  }
-  return internal;
+export function getNonSSETotalFromInternal(internal, subject, maxInternal) {
+  const max =
+    maxInternal ??
+    subject.maxInternal ??
+    subject.maxCIA ??
+    (subject.credits === 1 ? 50 : 100);
+  if (!max || max === 100) return internal;
+  return Math.round((internal / max) * 100 * 100) / 100;
 }
 
 const ACHIEVABLE_SLICES = GRADE_TABLE.map((_, i) => GRADE_TABLE.slice(i));
@@ -447,7 +448,8 @@ export function computeTermSummary({
         hasInvalidMarks,
       };
     } else {
-      const total = getNonSSETotalFromInternal(internal, subject);
+      const maxInternal = subject.mse ? mseScale + maxCIA : maxCIA;
+      const total = getNonSSETotalFromInternal(internal, subject, maxInternal);
       const gradeInfo = getGradeFromMarks(total);
       const gradePoints =
         hasMarksEntered && !hasInvalidMarks ? gradeInfo.points : null;
