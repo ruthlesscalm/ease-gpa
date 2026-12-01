@@ -11,6 +11,7 @@ import { subjects as aimlSem5 } from './sem5/aiml';
 import { subjects as cybersecSem5 } from './sem5/cybersec';
 import { subjects as eceSem5 } from './sem5/ece';
 import { subjects as cseroboSem3 } from './sem3/cserobo';
+import { subjects as csedsSem3 } from './sem3/cseds';
 
 export const branches = [
   { value: 'cse', label: 'CSE' },
@@ -20,6 +21,7 @@ export const branches = [
   { value: 'csme', label: 'CSME' },
   { value: 'ece', label: 'ECE' },
   { value: 'cserobo', label: "CSE (AI & Robotics)" },
+  { value: 'cseds', label: "CS (DS)" },
 ];
 
 // Only verified, up-to-date curricula are active; unverified branches/semesters
@@ -33,6 +35,7 @@ const subjectData = {
     csme: csmeSem3,
     ece: eceSem3,
     cserobo: cseroboSem3,
+    cseds: csedsSem3,
   },
   '5': {
     cse: cseSem5,
