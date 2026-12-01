@@ -16,7 +16,6 @@ const SecondYear = memo(function SecondYear({
   if (!subjects) {
     const branchLabel = getBranchLabel(selectedBranch);
     const available = getAvailableBranches(selectedSemester);
-    const availableLabels = available.map((b) => b.label).join(', ');
 
     return (
       <div className="flex w-full flex-col items-center gap-4 rounded-xl border border-dashed border-border bg-well/60 px-5 py-10 text-center">
@@ -36,15 +35,6 @@ const SecondYear = memo(function SecondYear({
               : `Verified course inputs for Semester ${selectedSemester} ${branchLabel} are not available yet.`}
           </p>
           <p className="text-xs text-muted-foreground">
-            {available.length > 0 ? (
-              <>
-                Currently live for Semester {selectedSemester}:{' '}
-                <span className="font-semibold text-primary">
-                  {availableLabels}
-                </span>
-                .{' '}
-              </>
-            ) : null}
             Step 1&apos;s Required SGPA calculator above works for any semester.
           </p>
         </div>

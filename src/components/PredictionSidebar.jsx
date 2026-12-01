@@ -192,8 +192,8 @@ const PredictionSidebar = memo(function PredictionSidebar({
                 </div>
               )}
               <p>
-                Select <span className="font-semibold text-foreground">3rd Semester — CSE</span> or{' '}
-                <span className="font-semibold text-foreground">CST</span> to calculate subject-wise SGPA and SSE targets.
+                Select a semester and branch, then enter your marks to see
+                subject-wise SGPA and SEE targets.
               </p>
             </div>
           ) : (

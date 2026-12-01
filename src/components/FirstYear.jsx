@@ -37,8 +37,7 @@ const FirstYear = memo(function FirstYear({
             The 1st-year engineering syllabus has changed, so previous subject credits and MSE/CIA weights are hidden to prevent incorrect SGPA calculations.
           </p>
           <p className="text-xs text-muted-foreground">
-            You can still use <span className="font-semibold text-foreground">Step 1</span> above to calculate your Required Semester SGPA. Currently updated streams:{' '}
-            <span className="font-semibold text-primary">3rd Sem CSE &amp; CST</span>.
+            You can still use <span className="font-semibold text-foreground">Step 1</span> above to calculate your Required Semester SGPA.
           </p>
         </div>
       </div>

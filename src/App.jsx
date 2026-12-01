@@ -382,19 +382,38 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
               </SelectContent>
             </Select>
           )}
-          <span className="text-xs text-muted-foreground">
-            {(() => {
-              if (isFirstYear) return 'Syllabus update in progress';
-              if (!isHigherSem) return 'Requires semester selection';
-              const available = getAvailableBranches(String(semNum));
-              if (available.length === 0) return 'Updates coming soon';
-              const labels = available.map((b) => b.label).join(', ');
-              const remaining = branches.length - available.length;
-              return remaining > 0
-                ? `${labels} live · others updating`
-                : `${labels} live`;
-            })()}
-          </span>
+          {(() => {
+            if (isFirstYear) {
+              return (
+                <span className="text-xs text-muted-foreground">
+                  Syllabus update in progress
+                </span>
+              );
+            }
+            if (!isHigherSem) {
+              return (
+                <span className="text-xs text-muted-foreground">
+                  Requires semester selection
+                </span>
+              );
+            }
+            const available = getAvailableBranches(String(semNum));
+            if (available.length === 0) {
+              return (
+                <span className="text-xs text-muted-foreground">
+                  Updates coming soon
+                </span>
+              );
+            }
+            if (available.length < branches.length) {
+              return (
+                <span className="text-xs text-muted-foreground">
+                  Some branches still updating
+                </span>
+              );
+            }
+            return null;
+          })()}
         </div>
 
         {/* 3. Prior CGPA */}
@@ -621,9 +640,6 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
                   ? 'Select your engineering branch above.'
                   : 'Complete configuration above to view course strategy.'}
             </span>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Live now: <span className="font-semibold text-primary">3rd Semester — CSE &amp; CST</span>. 1st Year, AI &amp; ML, and Cyber Security are being updated for the new syllabus.
-            </p>
           </div>
         </div>
       )}
