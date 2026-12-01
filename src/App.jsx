@@ -86,6 +86,7 @@ const PRESERVED_RESET_KEYS = new Set([
 
 const AUTO_SUPPORT_DELAY_MS = 10_000;
 const SUPPORT_QR_SRC = upiQrUrl;
+const SUPPORT_UPI_ID = 'ruthlesscalm.dev@oksbi';
 
 function getTodayDateKey() {
   const now = new Date();
@@ -848,7 +849,7 @@ const App = () => {
 
   const handleCopyUPI = async () => {
     try {
-      await navigator.clipboard.writeText('ruthlesscalm.dev@okicici');
+      await navigator.clipboard.writeText(SUPPORT_UPI_ID);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
@@ -1398,7 +1399,7 @@ const App = () => {
                   UPI ID
                 </span>
                 <span className="truncate text-sm font-semibold text-foreground">
-                  ruthlesscalm.dev@okicici
+                  {SUPPORT_UPI_ID}
                 </span>
               </div>
               <button

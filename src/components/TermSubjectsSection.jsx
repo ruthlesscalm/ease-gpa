@@ -87,7 +87,7 @@ function ModuleBreakdown({
               </span>
               {isMSECovered && (
                 <span className="mt-0.5 text-[0.625rem] leading-tight font-medium text-primary sm:text-[0.6875rem]">
-                  MSE cov.
+                  MSE prep
                 </span>
               )}
               {!isNeeded && (
