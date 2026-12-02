@@ -5,5 +5,5 @@ export const subjects = [
   { alias: "AI", name: "Artificial Intelligence", credits: 3, mse: true, sse: true, maxMSE: 40, mseScale: 30, maxCIA: 30, ciaScale: 30 },
   { alias: "DBMS", name: "Principles of Database Management", credits: 4, mse: true, sse: true, maxMSE: 40, mseScale: 30, maxCIA: 40, ciaScale: 30 },
   { alias: "DS", name: "Data Structures", credits: 4, mse: true, sse: true, maxMSE: 40, mseScale: 30, maxCIA: 40, ciaScale: 30 },
-  { alias: "SEC", name: "Java", credits: 3, mse: false, sse: false, maxMSE: 0, maxCIA: 100, ciaScale: 100 },
+  { alias: "SEC", name: "Java", credits: 2, mse: false, sse: false, maxMSE: 0, maxCIA: 100, ciaScale: 100 },
 ];
