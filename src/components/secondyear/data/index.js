@@ -12,6 +12,7 @@ import { subjects as cybersecSem5 } from './sem5/cybersec';
 import { subjects as eceSem5 } from './sem5/ece';
 import { subjects as cseroboSem3 } from './sem3/cserobo';
 import { subjects as csedsSem3 } from './sem3/cseds';
+import { subjects as csedsSem5 } from './sem5/cseds';
 
 export const branches = [
   { value: 'cse', label: 'CSE' },
@@ -43,6 +44,7 @@ const subjectData = {
     aiml: aimlSem5,
     cybersec: cybersecSem5,
     ece: eceSem5,
+    cseds: csedsSem5,
   },
 };
 
