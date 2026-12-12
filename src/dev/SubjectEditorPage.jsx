@@ -382,6 +382,7 @@ export default function SubjectEditorPage() {
                           onClick={() => moveSubject(s._id, -1)}
                           disabled={idx === 0}
                           aria-label={`Move ${s.alias || `row ${idx + 1}`} up`}
+                          title="Move up"
                           className="flex h-4 w-6 items-center justify-center rounded border border-border bg-card text-muted-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-30"
                         >
                           <ChevronUp className="h-3 w-3" />
@@ -391,6 +392,7 @@ export default function SubjectEditorPage() {
                           onClick={() => moveSubject(s._id, 1)}
                           disabled={idx === subjects.length - 1}
                           aria-label={`Move ${s.alias || `row ${idx + 1}`} down`}
+                          title="Move down"
                           className="flex h-4 w-6 items-center justify-center rounded border border-border bg-card text-muted-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-30"
                         >
                           <ChevronDown className="h-3 w-3" />
