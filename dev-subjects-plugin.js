@@ -142,7 +142,7 @@ function normalizeSubject(input) {
   return ordered;
 }
 
-function updateIndexFile(root, semester, branch, label) {
+function updateIndexFile(root, semester, branch, label, { skipBranchEntry = false } = {}) {
   const indexPath = path.join(root, INDEX_FILE);
   if (!fs.existsSync(indexPath)) return;
   let src = fs.readFileSync(indexPath, 'utf8');
@@ -165,16 +165,19 @@ function updateIndexFile(root, semester, branch, label) {
     }
   }
 
-  // Ensure branch exists in branches array
-  const branchRe = new RegExp(`value:\\s*['"]${branch}['"]`);
-  if (!branchRe.test(src)) {
-    const labelText = String(label || branch.toUpperCase()).trim() || branch.toUpperCase();
-    const branchesEnd = src.indexOf('];\n\n// Only verified');
-    if (branchesEnd !== -1) {
-      src =
-        src.slice(0, branchesEnd) +
-        `  { value: '${branch}', label: ${JSON.stringify(labelText)} },\n` +
-        src.slice(branchesEnd);
+  // Ensure branch exists in branches array (skipped for 1st/2nd semester
+  // cycles, which are saved as physics/chemistry files, not branches)
+  if (!skipBranchEntry) {
+    const branchRe = new RegExp(`value:\\s*['"]${branch}['"]`);
+    if (!branchRe.test(src)) {
+      const labelText = String(label || branch.toUpperCase()).trim() || branch.toUpperCase();
+      const branchesEnd = src.indexOf('];\n\n// Only verified');
+      if (branchesEnd !== -1) {
+        src =
+          src.slice(0, branchesEnd) +
+          `  { value: '${branch}', label: ${JSON.stringify(labelText)} },\n` +
+          src.slice(branchesEnd);
+      }
     }
   }
 
@@ -278,7 +281,10 @@ export default function devSubjectsPlugin() {
             const filePath = path.join(semDir, `${branch}.js`);
             fs.writeFileSync(filePath, serializeSubjectsFile(subjects), 'utf8');
 
-            updateIndexFile(root, semester, branch, body.label);
+            const isCycleSemester = semester === '1' || semester === '2';
+            updateIndexFile(root, semester, branch, body.label, {
+              skipBranchEntry: isCycleSemester,
+            });
 
             return sendJson(res, 200, {
               ok: true,

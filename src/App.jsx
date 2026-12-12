@@ -1,10 +1,6 @@
 import FirstYear from '@/components/FirstYear';
 import SecondYear from '@/components/secondyear/SecondYear';
 import PredictionSidebar from '@/components/PredictionSidebar';
-import {
-  getFirstYearSubjects,
-  getFirstYearSplitOverrides,
-} from '@/components/firstYearData';
 import { branches, getAvailableBranches, getSubjects } from '@/components/secondyear/data';
 import { computeTermSummary, parseMarkInput } from '@/lib/grading';
 import { Card } from '@/components/ui/card';
@@ -384,11 +380,7 @@ const AcademicSetupPanel = memo(function AcademicSetupPanel({
           )}
           {(() => {
             if (isFirstYear) {
-              return (
-                <span className="text-xs text-muted-foreground">
-                  Syllabus update in progress
-                </span>
-              );
+              return null;
             }
             if (!isHigherSem) {
               return (
@@ -1143,7 +1135,7 @@ const App = () => {
 
   const activeSubjects = useMemo(() => {
     if (viewIsFirstYear) {
-      return getFirstYearSubjects(viewCycle, viewSemester);
+      return getSubjects(viewSemester, viewCycle);
     }
     if (viewIsHigherSem && viewBranch) {
       return getSubjects(viewSemester, viewBranch);
@@ -1156,14 +1148,8 @@ const App = () => {
       subjects: activeSubjects,
       marks: viewMarks,
       targetGrades: viewTargetGrades,
-      isExamSubject: viewIsFirstYear
-        ? (subject) => subject.credits >= 3
-        : (subject) => Boolean(subject.sse),
-      getSplitOverrides: viewIsFirstYear
-        ? getFirstYearSplitOverrides
-        : undefined,
     });
-  }, [activeSubjects, viewMarks, viewTargetGrades, viewIsFirstYear]);
+  }, [activeSubjects, viewMarks, viewTargetGrades]);
 
   // Prefetch the static UPI QR asset during idle time after initial load
   useEffect(() => {

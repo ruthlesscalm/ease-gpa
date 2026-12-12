@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { branches as configuredBranches } from '@/components/secondyear/data';
 
 const SEMESTERS = ['1', '2', '3', '4', '5', '6', '7', '8'];
+
+const CYCLES = [
+  { value: 'physics', label: 'Physics Cycle' },
+  { value: 'chemistry', label: 'Chemistry Cycle' },
+];
 
 const EMPTY_SUBJECT = {
   alias: '',
@@ -85,6 +91,7 @@ function NumberInput({ className = '', ...props }) {
 export default function SubjectEditorPage() {
   const [semester, setSemester] = useState('5');
   const [branch, setBranch] = useState(configuredBranches[0]?.value || 'cse');
+  const [cycle, setCycle] = useState('physics');
   const [customBranch, setCustomBranch] = useState('');
   const [customLabel, setCustomLabel] = useState('');
   const [useCustomBranch, setUseCustomBranch] = useState(false);
@@ -94,8 +101,17 @@ export default function SubjectEditorPage() {
   const [status, setStatus] = useState(null);
   const [fileExists, setFileExists] = useState(false);
 
-  const activeBranch = useCustomBranch ? customBranch.trim().toLowerCase() : branch;
-  const activeLabel = useCustomBranch ? customLabel.trim() : (configuredBranches.find((b) => b.value === branch)?.label || branch.toUpperCase());
+  const isCycleSemester = semester === '1' || semester === '2';
+  const activeBranch = isCycleSemester
+    ? cycle
+    : useCustomBranch
+      ? customBranch.trim().toLowerCase()
+      : branch;
+  const activeLabel = isCycleSemester
+    ? (CYCLES.find((c) => c.value === cycle)?.label || cycle)
+    : useCustomBranch
+      ? customLabel.trim()
+      : (configuredBranches.find((b) => b.value === branch)?.label || branch.toUpperCase());
 
   const targetPath = useMemo(() => {
     if (!activeBranch) return '';
@@ -103,13 +119,13 @@ export default function SubjectEditorPage() {
   }, [semester, activeBranch]);
 
   useEffect(() => {
-    if (useCustomBranch || !branch || !semester) return;
+    if (useCustomBranch || !activeBranch || !semester) return;
     let cancelled = false;
     const run = async () => {
       setLoading(true);
       setStatus(null);
       try {
-        const res = await fetch(`/__dev/api/subjects?semester=${encodeURIComponent(semester)}&branch=${encodeURIComponent(branch)}`);
+        const res = await fetch(`/__dev/api/subjects?semester=${encodeURIComponent(semester)}&branch=${encodeURIComponent(activeBranch)}`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to load');
         if (cancelled) return;
@@ -129,7 +145,7 @@ export default function SubjectEditorPage() {
     return () => {
       cancelled = true;
     };
-  }, [semester, branch, useCustomBranch]);
+  }, [semester, activeBranch, useCustomBranch]);
 
   const updateSubject = (id, patch) => {
     setSubjects((prev) => prev.map((s) => (s._id === id ? { ...s, ...patch } : s)));
@@ -143,6 +159,17 @@ export default function SubjectEditorPage() {
     setSubjects((prev) => {
       const next = prev.filter((s) => s._id !== id);
       return next.length > 0 ? next : [withIds([EMPTY_SUBJECT])[0]];
+    });
+  };
+
+  const moveSubject = (id, direction) => {
+    setSubjects((prev) => {
+      const index = prev.findIndex((s) => s._id === id);
+      const target = index + direction;
+      if (index < 0 || target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
     });
   };
 
@@ -181,7 +208,7 @@ export default function SubjectEditorPage() {
       if (!res.ok) throw new Error(data.error || 'Save failed');
       setStatus({ type: 'success', message: `Saved ${data.count} subjects to ${data.file}. Index updated.` });
       setFileExists(true);
-      if (useCustomBranch) {
+      if (useCustomBranch && !isCycleSemester) {
         setUseCustomBranch(false);
         setBranch(br);
         setCustomBranch('');
@@ -221,7 +248,13 @@ export default function SubjectEditorPage() {
             <select
               id="dev-semester"
               value={semester}
-              onChange={(e) => setSemester(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setSemester(next);
+                if (next === '1' || next === '2') {
+                  setUseCustomBranch(false);
+                }
+              }}
               className="h-10 rounded-lg border border-border bg-background px-3 text-sm"
             >
               {SEMESTERS.map((s) => (
@@ -230,31 +263,47 @@ export default function SubjectEditorPage() {
             </select>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <FieldLabel htmlFor="dev-branch">Branch</FieldLabel>
-            <select
-              id="dev-branch"
-              value={useCustomBranch ? '__custom__' : branch}
-              onChange={(e) => {
-                if (e.target.value === '__custom__') {
-                  setUseCustomBranch(true);
-                  setSubjects([withIds([EMPTY_SUBJECT])[0]]);
-                  setFileExists(false);
-                } else {
-                  setUseCustomBranch(false);
-                  setBranch(e.target.value);
-                }
-              }}
-              className="h-10 rounded-lg border border-border bg-background px-3 text-sm"
-            >
-              {configuredBranches.map((b) => (
-                <option key={b.value} value={b.value}>{b.label} ({b.value})</option>
-              ))}
-              <option value="__custom__">+ New branch...</option>
-            </select>
-          </div>
+          {isCycleSemester ? (
+            <div className="flex flex-col gap-1.5">
+              <FieldLabel htmlFor="dev-cycle">Cycle</FieldLabel>
+              <select
+                id="dev-cycle"
+                value={cycle}
+                onChange={(e) => setCycle(e.target.value)}
+                className="h-10 rounded-lg border border-border bg-background px-3 text-sm"
+              >
+                {CYCLES.map((c) => (
+                  <option key={c.value} value={c.value}>{c.label}</option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              <FieldLabel htmlFor="dev-branch">Branch</FieldLabel>
+              <select
+                id="dev-branch"
+                value={useCustomBranch ? '__custom__' : branch}
+                onChange={(e) => {
+                  if (e.target.value === '__custom__') {
+                    setUseCustomBranch(true);
+                    setSubjects([withIds([EMPTY_SUBJECT])[0]]);
+                    setFileExists(false);
+                  } else {
+                    setUseCustomBranch(false);
+                    setBranch(e.target.value);
+                  }
+                }}
+                className="h-10 rounded-lg border border-border bg-background px-3 text-sm"
+              >
+                {configuredBranches.map((b) => (
+                  <option key={b.value} value={b.value}>{b.label} ({b.value})</option>
+                ))}
+                <option value="__custom__">+ New branch...</option>
+              </select>
+            </div>
+          )}
 
-          {useCustomBranch && (
+          {useCustomBranch && !isCycleSemester && (
             <>
               <div className="flex flex-col gap-1.5">
                 <FieldLabel htmlFor="dev-branch-value">New branch value</FieldLabel>
@@ -306,6 +355,7 @@ export default function SubjectEditorPage() {
           <table className="min-w-full text-left text-sm">
             <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
+                <th className="px-3 py-3">Order</th>
                 <th className="px-3 py-3">Alias</th>
                 <th className="px-3 py-3">Name</th>
                 <th className="px-3 py-3">Credits</th>
@@ -321,6 +371,33 @@ export default function SubjectEditorPage() {
             <tbody>
               {subjects.map((s, idx) => (
                 <tr key={s._id} className="border-t border-border align-top">
+                  <td className="px-3 py-2">
+                    <div className="flex h-10 items-center gap-2">
+                      <span className="w-4 text-center text-xs font-semibold text-muted-foreground">
+                        {idx + 1}
+                      </span>
+                      <div className="flex flex-col gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => moveSubject(s._id, -1)}
+                          disabled={idx === 0}
+                          aria-label={`Move ${s.alias || `row ${idx + 1}`} up`}
+                          className="flex h-4 w-6 items-center justify-center rounded border border-border bg-card text-muted-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-30"
+                        >
+                          <ChevronUp className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveSubject(s._id, 1)}
+                          disabled={idx === subjects.length - 1}
+                          aria-label={`Move ${s.alias || `row ${idx + 1}`} down`}
+                          className="flex h-4 w-6 items-center justify-center rounded border border-border bg-card text-muted-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-30"
+                        >
+                          <ChevronDown className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  </td>
                   <td className="px-3 py-2">
                     <TextInput value={s.alias} onChange={(e) => updateSubject(s._id, { alias: e.target.value })} placeholder="ASSP" className="min-w-24" />
                   </td>

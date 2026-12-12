@@ -1,7 +1,6 @@
 import { memo } from 'react';
 import { BookOpen } from 'lucide-react';
 import TermSubjectsSection from '@/components/TermSubjectsSection';
-import { getFirstYearSplitOverrides } from '@/components/firstYearData';
 
 const FirstYear = memo(function FirstYear({
   selectedCycle,
@@ -28,13 +27,15 @@ const FirstYear = memo(function FirstYear({
         </div>
         <div className="max-w-md space-y-2">
           <div className="inline-flex items-center rounded-full border border-tone-warn/30 bg-tone-warn/10 px-2.5 py-0.5 text-xs font-semibold text-tone-warn">
-            Syllabus Update in Progress
+            {selectedCycle ? 'Subjects Not Added' : 'Select a Cycle'}
           </div>
           <h3 className="text-lg font-bold text-foreground">
-            {cycleText} (Semester {selectedSemester}) Paused
+            {cycleText} (Semester {selectedSemester})
           </h3>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            The 1st-year engineering syllabus has changed, so previous subject credits and MSE/CIA weights are hidden to prevent incorrect SGPA calculations.
+            {selectedCycle
+              ? `Subject inputs for ${cycleText} (Semester ${selectedSemester}) haven't been added yet.`
+              : 'Select a cycle above to load the subject inputs.'}
           </p>
           <p className="text-xs text-muted-foreground">
             You can still use <span className="font-semibold text-foreground">Step 1</span> above to calculate your Required Semester SGPA.
@@ -53,7 +54,6 @@ const FirstYear = memo(function FirstYear({
       marks={marks}
       handleInputChange={handleInputChange}
       onTargetChange={onTargetChange}
-      getSplitOverrides={getFirstYearSplitOverrides}
     />
   );
 });
