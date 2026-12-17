@@ -14,6 +14,7 @@ import { subjects as cseroboSem3 } from './sem3/cserobo';
 import { subjects as csedsSem3 } from './sem3/cseds';
 import { subjects as csedsSem5 } from './sem5/cseds';
 import { subjects as chemistrySem1 } from './sem1/chemistry';
+import { subjects as physicsSem1 } from './sem1/physics';
 
 export const branches = [
   { value: 'cse', label: 'CSE' },
@@ -49,6 +50,7 @@ const subjectData = {
   },
   '1': {
     chemistry: chemistrySem1,
+    physics: physicsSem1,
   },
 
 };
